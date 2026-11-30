@@ -1,8 +1,10 @@
 package com.example.student_service.controllers;
 
 import com.example.student_service.api.ApiResponse;
+import com.example.student_service.dtos.request.AcademicYearRequest;
 import com.example.student_service.dtos.request.ClassroomRequest;
 import com.example.student_service.dtos.request.ScheduleRequest;
+import com.example.student_service.dtos.request.SemesterRequest;
 import com.example.student_service.dtos.request.SubjectRequest;
 import com.example.student_service.dtos.response.*;
 import com.example.student_service.entities.User;
@@ -19,7 +21,7 @@ import java.util.stream.Collectors;
 
 /**
  * Controller quản trị viên.
- * Quản lý: người dùng, học sinh, giáo viên, lớp, môn học, lịch học.
+ * Quản lý: người dùng, học sinh, giáo viên, lớp, môn học, lịch học, năm học, học kỳ.
  */
 @RestController
 @RequestMapping("/admin")
@@ -107,6 +109,13 @@ public class AdminController {
     @GetMapping("/classrooms")
     public List<ClassroomResponse> getAllClassrooms() {
         return adminService.getAllClassrooms().stream()
+                .map(userMapper::toClassroomResponse)
+                .collect(Collectors.toList());
+    }
+
+    @GetMapping("/classrooms/year/{yearId}")
+    public List<ClassroomResponse> getClassroomsByYear(@PathVariable Long yearId) {
+        return adminService.getClassroomsByYear(yearId).stream()
                 .map(userMapper::toClassroomResponse)
                 .collect(Collectors.toList());
     }
@@ -199,7 +208,14 @@ public class AdminController {
     }
 
     @GetMapping("/schedules/class/{classId}")
-    public List<ScheduleResponse> getSchedulesByClass(@PathVariable Long classId) {
+    public List<ScheduleResponse> getSchedulesByClass(
+            @PathVariable Long classId,
+            @RequestParam(required = false) Long semesterId) {
+        if (semesterId != null) {
+            return adminService.getSchedulesByClassAndSemester(classId, semesterId).stream()
+                    .map(userMapper::toScheduleResponse)
+                    .collect(Collectors.toList());
+        }
         return adminService.getSchedulesByClass(classId).stream()
                 .map(userMapper::toScheduleResponse)
                 .collect(Collectors.toList());
@@ -219,6 +235,83 @@ public class AdminController {
     public ApiResponse<String> deleteSchedule(@PathVariable Long scheduleId) {
         adminService.deleteSchedule(scheduleId);
         return ApiResponse.<String>builder().data("Xóa lịch thành công").build();
+    }
+
+    // ========== QUẢN LÝ NĂM HỌC ==========
+
+    @GetMapping("/academic-years")
+    public List<AcademicYearResponse> getAllAcademicYears() {
+        return adminService.getAllAcademicYears().stream()
+                .map(userMapper::toAcademicYearResponse)
+                .collect(Collectors.toList());
+    }
+
+    @GetMapping("/academic-years/{id}")
+    public AcademicYearResponse getAcademicYearById(@PathVariable Long id) {
+        return userMapper.toAcademicYearResponse(adminService.getAcademicYearById(id));
+    }
+
+    @PostMapping("/academic-years")
+    public AcademicYearResponse createAcademicYear(@RequestBody @Valid AcademicYearRequest request) {
+        return userMapper.toAcademicYearResponse(adminService.createAcademicYear(request));
+    }
+
+    @PutMapping("/academic-years/{id}")
+    public AcademicYearResponse updateAcademicYear(@PathVariable Long id, @RequestBody @Valid AcademicYearRequest request) {
+        return userMapper.toAcademicYearResponse(adminService.updateAcademicYear(id, request));
+    }
+
+    @DeleteMapping("/academic-years/{id}")
+    public ApiResponse<String> deleteAcademicYear(@PathVariable Long id) {
+        adminService.deleteAcademicYear(id);
+        return ApiResponse.<String>builder().data("Xóa năm học thành công").build();
+    }
+
+    // ========== QUẢN LÝ HỌC KỲ ==========
+
+    @GetMapping("/semesters")
+    public List<SemesterResponse> getAllSemesters() {
+        return adminService.getAllSemesters().stream()
+                .map(userMapper::toSemesterResponse)
+                .collect(Collectors.toList());
+    }
+
+    @GetMapping("/semesters/year/{yearId}")
+    public List<SemesterResponse> getSemestersByYear(@PathVariable Long yearId) {
+        return adminService.getSemestersByYear(yearId).stream()
+                .map(userMapper::toSemesterResponse)
+                .collect(Collectors.toList());
+    }
+
+    @GetMapping("/semesters/current")
+    public SemesterResponse getCurrentSemester() {
+        return userMapper.toSemesterResponse(adminService.getCurrentSemester());
+    }
+
+    @GetMapping("/semesters/{id}")
+    public SemesterResponse getSemesterById(@PathVariable Long id) {
+        return userMapper.toSemesterResponse(adminService.getSemesterById(id));
+    }
+
+    @PostMapping("/semesters")
+    public SemesterResponse createSemester(@RequestBody @Valid SemesterRequest request) {
+        return userMapper.toSemesterResponse(adminService.createSemester(request));
+    }
+
+    @PutMapping("/semesters/{id}")
+    public SemesterResponse updateSemester(@PathVariable Long id, @RequestBody @Valid SemesterRequest request) {
+        return userMapper.toSemesterResponse(adminService.updateSemester(id, request));
+    }
+
+    @DeleteMapping("/semesters/{id}")
+    public ApiResponse<String> deleteSemester(@PathVariable Long id) {
+        adminService.deleteSemester(id);
+        return ApiResponse.<String>builder().data("Xóa học kỳ thành công").build();
+    }
+
+    @PutMapping("/semesters/{id}/set-current")
+    public SemesterResponse setCurrentSemester(@PathVariable Long id) {
+        return userMapper.toSemesterResponse(adminService.setCurrentSemester(id));
     }
 
     // ========== Helper ==========

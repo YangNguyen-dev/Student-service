@@ -22,6 +22,10 @@ public class ClassroomResponse {
 
     Integer maxStudents;
 
+    Long academicYearId;
+
+    String academicYearName;
+
     Integer studentCount;
 
     List<SubjectTeacherResponse> subjectTeachers;

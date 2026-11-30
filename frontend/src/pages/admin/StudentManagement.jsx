@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import useDebounce from '../../hooks/useDebounce';
 import { adminService } from '../../services/adminService';
 import {
@@ -6,7 +6,7 @@ import {
   TableHead, TableRow, IconButton, Chip, CircularProgress, Alert,
   Dialog, DialogTitle, DialogContent, DialogActions, Button, TextField,
   InputAdornment, Avatar, Tooltip, Select, MenuItem, FormControl, InputLabel, TablePagination,
-  useTheme,
+  useTheme, ListSubheader,
 } from '@mui/material';
 import {
   SearchRounded, SchoolRounded, RefreshRounded, LinkRounded, LinkOffRounded,
@@ -22,6 +22,8 @@ const formatDate = (d) => {
 export default function StudentManagement() {
   const [students, setStudents] = useState([]);
   const [classrooms, setClassrooms] = useState([]);
+  const [academicYears, setAcademicYears] = useState([]);
+  const [selectedYear, setSelectedYear] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
@@ -32,15 +34,20 @@ export default function StudentManagement() {
   const [rowsPerPage] = useState(25);
   const debouncedSearch = useDebounce(search);
 
-  useEffect(() => { setPage(0); }, [debouncedSearch]);
+  useEffect(() => { setPage(0); }, [debouncedSearch, selectedYear]);
 
   const fetchData = async () => {
     setLoading(true);
     setError('');
     try {
-      const [s, c] = await Promise.all([adminService.getAllStudents(), adminService.getAllClassrooms()]);
+      const [s, c, y] = await Promise.all([
+        adminService.getAllStudents(),
+        adminService.getAllClassrooms(),
+        adminService.getAllAcademicYears(),
+      ]);
       setStudents(s);
       setClassrooms(c);
+      setAcademicYears(y);
     } catch (err) {
       setError('Không thể tải dữ liệu');
     } finally {
@@ -77,12 +84,40 @@ export default function StudentManagement() {
     }
   };
 
-  const filtered = students.filter(
-    (s) =>
-      (s.fullName || s.username)?.toLowerCase().includes(debouncedSearch.toLowerCase()) ||
-      s.studentCode?.toLowerCase().includes(debouncedSearch.toLowerCase())
-  );
+  // Filter students by search + year
+  const filtered = useMemo(() => {
+    return students.filter((s) => {
+      const matchSearch =
+        (s.fullName || s.username)?.toLowerCase().includes(debouncedSearch.toLowerCase()) ||
+        s.studentCode?.toLowerCase().includes(debouncedSearch.toLowerCase());
+      if (!matchSearch) return false;
+      if (!selectedYear) return true;
+      // Find classroom this student belongs to, check its year
+      if (!s.classId) return false; // Student has no class → skip when year filter active
+      const cls = classrooms.find(c => c.classId === s.classId);
+      return cls?.academicYearId?.toString() === selectedYear.toString();
+    });
+  }, [students, debouncedSearch, selectedYear, classrooms]);
+
   const paged = filtered.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage);
+
+  // Format classroom display name with year
+  const formatClassName = (classroomName, academicYearName) => {
+    if (!classroomName) return null;
+    if (!academicYearName) return classroomName;
+    return `${classroomName} • ${academicYearName}`;
+  };
+
+  // Group classrooms by academic year for the assign dialog dropdown
+  const classroomsByYear = useMemo(() => {
+    const groups = {};
+    classrooms.forEach(c => {
+      const yearName = c.academicYearName || 'Chưa gắn năm';
+      if (!groups[yearName]) groups[yearName] = [];
+      groups[yearName].push(c);
+    });
+    return groups;
+  }, [classrooms]);
 
   return (
     <Box sx={{
@@ -96,10 +131,19 @@ export default function StudentManagement() {
           </Avatar>
           <Box>
             <Typography variant="h5" sx={{ color: 'text.primary', fontWeight: 800, letterSpacing: '-0.02em' }}>Quản lý Học sinh</Typography>
-            <Typography variant="body2" sx={{ color: 'text.secondary' }}>{students.length} học sinh • Quản lý và phân lớp</Typography>
+            <Typography variant="body2" sx={{ color: 'text.secondary' }}>{filtered.length} học sinh{selectedYear ? ' (đã lọc)' : ''} • Quản lý và phân lớp</Typography>
           </Box>
         </Box>
-        <Box sx={{ display: 'flex', gap: 1 }}>
+        <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
+          <FormControl size="small" sx={{ minWidth: 170 }}>
+            <InputLabel>Năm học</InputLabel>
+            <Select value={selectedYear} label="Năm học" onChange={(e) => setSelectedYear(e.target.value)}>
+              <MenuItem value="">Tất cả năm</MenuItem>
+              {academicYears.map(y => (
+                <MenuItem key={y.id} value={y.id}>{y.name}</MenuItem>
+              ))}
+            </Select>
+          </FormControl>
           <TextField size="small" placeholder="Tìm kiếm..." value={search} onChange={(e) => setSearch(e.target.value)}
             InputProps={{ startAdornment: <InputAdornment position="start"><SearchRounded sx={{ color: 'text.secondary' }} /></InputAdornment> }}
             sx={{ width: 240 }}
@@ -144,7 +188,11 @@ export default function StudentManagement() {
                       <TableCell sx={{ color: 'text.secondary' }}>{formatDate(s.dateOfBirth)}</TableCell>
                       <TableCell>
                         {s.classroomName ? (
-                          <Chip label={s.classroomName} size="small" sx={{ backgroundColor: '#4CAF5018', color: '#4CAF50', border: '1px solid #4CAF5033' }} />
+                          <Chip
+                            label={formatClassName(s.classroomName, s.academicYearName)}
+                            size="small"
+                            sx={{ backgroundColor: '#4CAF5018', color: '#4CAF50', border: '1px solid #4CAF5033' }}
+                          />
                         ) : (
                           <Chip label="Chưa có lớp" size="small" sx={{ backgroundColor: 'rgba(0,0,0,0.04)', color: 'text.secondary' }} />
                         )}
@@ -191,9 +239,16 @@ export default function StudentManagement() {
           <FormControl fullWidth size="small">
             <InputLabel>Chọn lớp</InputLabel>
             <Select value={selectedClassId} onChange={(e) => setSelectedClassId(e.target.value)} label="Chọn lớp">
-              {classrooms.map((c) => (
-                <MenuItem key={c.classId} value={c.classId}>{c.classroomName}</MenuItem>
-              ))}
+              {Object.entries(classroomsByYear).map(([yearName, classes]) => [
+                <ListSubheader key={`header-${yearName}`} sx={{ fontWeight: 700, color: '#6C63FF', backgroundColor: 'background.paper' }}>
+                  📅 {yearName}
+                </ListSubheader>,
+                ...classes.map((c) => (
+                  <MenuItem key={c.classId} value={c.classId} sx={{ pl: 4 }}>
+                    {c.classroomName}
+                  </MenuItem>
+                )),
+              ])}
             </Select>
           </FormControl>
         </DialogContent>

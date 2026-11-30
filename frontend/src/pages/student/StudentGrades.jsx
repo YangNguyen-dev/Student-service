@@ -3,7 +3,7 @@ import { studentService } from '../../services/studentService';
 import {
   Box, Typography, Card, CardContent, Table, TableBody, TableCell, TableContainer,
   TableHead, TableRow, CircularProgress, Alert, Avatar, Chip, Grid,
-  useTheme, LinearProgress, Tooltip,
+  useTheme, LinearProgress, Tooltip, TextField, MenuItem,
 } from '@mui/material';
 import {
   GradeRounded, EmojiEventsRounded, TrendingUpRounded, SchoolRounded,
@@ -16,14 +16,33 @@ export default function StudentGrades() {
   const [grades, setGrades] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [semesters, setSemesters] = useState([]);
+  const [selectedSemester, setSelectedSemester] = useState('');
 
   useEffect(() => {
     (async () => {
-      try { setGrades(await studentService.getGrades()); }
+      try {
+        const [g, sems] = await Promise.all([
+          studentService.getGrades(),
+          studentService.getSemesters(),
+        ]);
+        setGrades(g);
+        setSemesters(sems);
+        // Pre-select current semester
+        const current = sems.find(s => s.isCurrent);
+        if (current) setSelectedSemester(current.id);
+      }
       catch { setError('Không thể tải bảng điểm'); }
       finally { setLoading(false); }
     })();
   }, []);
+
+  const handleSemesterChange = async (semId) => {
+    setSelectedSemester(semId);
+    try {
+      setGrades(await studentService.getGrades(semId || undefined));
+    } catch { setError('Không thể tải bảng điểm'); }
+  };
 
   const getGradeColor = (score) => {
     if (score >= 8) return '#10B981';
@@ -95,7 +114,7 @@ export default function StudentGrades() {
       '@keyframes shimmer': { from: { backgroundPosition: '-200% 0' }, to: { backgroundPosition: '200% 0' } },
     }}>
       {/* Header */}
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 3 }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 3, flexWrap: 'wrap' }}>
         <Avatar sx={{
           width: 52, height: 52,
           background: 'linear-gradient(135deg, #6C63FF, #FF6584)',
@@ -112,6 +131,18 @@ export default function StudentGrades() {
             Kết quả học tập • {grades.length} môn học
           </Typography>
         </Box>
+        <Box sx={{ flex: 1 }} />
+        {semesters.length > 0 && (
+          <TextField select label="Học kỳ" value={selectedSemester} size="small"
+            onChange={(e) => handleSemesterChange(e.target.value)}
+            sx={{ minWidth: 200 }}>
+            {semesters.map(s => (
+              <MenuItem key={s.id} value={s.id}>
+                {s.name} — {s.academicYearName}{s.isCurrent ? ' ⭐' : ''}
+              </MenuItem>
+            ))}
+          </TextField>
+        )}
       </Box>
 
       {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}

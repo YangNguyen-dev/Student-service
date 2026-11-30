@@ -35,4 +35,21 @@ public interface GradeRepository extends JpaRepository<Grade, Long> {
     /** Lấy tất cả điểm của HS trong lớp (cho GVCN, kèm student, subject, teacher) */
     @EntityGraph(attributePaths = {"student", "subject", "teacher"})
     List<Grade> findByStudent_Classroom_ClassId(Long classId);
+
+    // ===== Queries lọc theo Học kỳ =====
+
+    /** Lấy điểm HS theo kỳ */
+    @EntityGraph(attributePaths = {"subject", "teacher", "semester"})
+    List<Grade> findByStudent_IdAndSemester_Id(Long studentId, Long semesterId);
+
+    /** Tìm điểm theo HS + Môn + Kỳ (kiểm tra trùng trước khi tạo/cập nhật) */
+    Optional<Grade> findByStudent_IdAndSubject_SubjectIdAndSemester_Id(Long studentId, Long subjectId, Long semesterId);
+
+    /** Lấy điểm GV nhập cho lớp theo kỳ */
+    @EntityGraph(attributePaths = {"student", "subject", "semester"})
+    List<Grade> findByTeacher_IdAndStudent_Classroom_ClassIdAndSemester_Id(Long teacherId, Long classId, Long semesterId);
+
+    /** Lấy tất cả điểm HS trong lớp theo kỳ (cho GVCN) */
+    @EntityGraph(attributePaths = {"student", "subject", "teacher", "semester"})
+    List<Grade> findByStudent_Classroom_ClassIdAndSemester_Id(Long classId, Long semesterId);
 }

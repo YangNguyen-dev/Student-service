@@ -57,10 +57,7 @@ public class AuthenticationService implements AuthenticationServiceImp {
         if (repo.existsByUsername(request.getUsername()))
             throw new ApiException(ErrorCode.USER_EXISTS);
 
-        User user = mapper.toUser(request);
-        user.setPasswordHash(passwordEncoder.encode(request.getPassword()));
-
-        // Xác định vai trò từ request, mặc định là STUDENT
+        // Public registration can only create student accounts.
         Roles roleName = Roles.STUDENT;
         if (request.getRole() != null && !request.getRole().isBlank()) {
             try {
@@ -69,7 +66,13 @@ public class AuthenticationService implements AuthenticationServiceImp {
                 throw new ApiException(ErrorCode.INVALID_ROLE);
             }
         }
+        if (roleName != Roles.STUDENT) {
+            throw new ApiException(ErrorCode.INVALID_ROLE);
+        }
         final Roles finalRoleName = roleName;
+
+        User user = mapper.toUser(request);
+        user.setPasswordHash(passwordEncoder.encode(request.getPassword()));
 
         // Tìm hoặc tạo mới Role trong DB
         Role assignedRole = roleRepository.findByName(finalRoleName)

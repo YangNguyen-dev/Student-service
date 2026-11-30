@@ -4,7 +4,7 @@ import {
   Box, Typography, Card, CardContent, Table, TableBody, TableCell, TableContainer,
   TableHead, TableRow, CircularProgress, Alert, Avatar, Chip, Button, Grid,
   Dialog, DialogTitle, DialogContent, DialogActions, TextField, IconButton, Tooltip,
-  useTheme,
+  useTheme, MenuItem,
 } from '@mui/material';
 import {
   ClassRounded, VisibilityRounded, GradeRounded, ArrowBackRounded, SaveRounded,
@@ -30,10 +30,21 @@ export default function TeacherTeaching() {
   const [gradeInputs, setGradeInputs] = useState([]);
   const [saving, setSaving] = useState(false);
   const [success, setSuccess] = useState('');
+  const [semesters, setSemesters] = useState([]);
+  const [selectedSemester, setSelectedSemester] = useState('');
 
   useEffect(() => {
     (async () => {
-      try { setClassrooms(await teacherService.getMyClassrooms()); }
+      try {
+        const [cls, sems] = await Promise.all([
+          teacherService.getMyClassrooms(),
+          teacherService.getSemesters(),
+        ]);
+        setClassrooms(cls);
+        setSemesters(sems);
+        const current = sems.find(s => s.isCurrent);
+        if (current) setSelectedSemester(current.id);
+      }
       catch { setError('Không thể tải lớp học'); }
       finally { setLoading(false); }
     })();
@@ -51,7 +62,7 @@ export default function TeacherTeaching() {
     try {
       const [sts, grs] = await Promise.all([
         teacherService.getStudentsByClass(cls.classId),
-        teacherService.getGradesByClass(cls.classId),
+        teacherService.getGradesByClass(cls.classId, selectedSemester || undefined),
       ]);
       const gradeMap = {};
       grs.forEach((g) => { gradeMap[g.studentId] = g; });
@@ -80,7 +91,7 @@ export default function TeacherTeaching() {
     // Fetch existing grades to pre-fill
     let existingGrades = [];
     try {
-      existingGrades = await teacherService.getGradesByClass(selectedClass.classId);
+      existingGrades = await teacherService.getGradesByClass(selectedClass.classId, selectedSemester || undefined);
     } catch { /* ignore */ }
     const gradeMap = {};
     existingGrades.forEach((g) => { gradeMap[g.studentId] = g; });
@@ -116,7 +127,7 @@ export default function TeacherTeaching() {
           midtermScore: g.midtermScore === '' ? null : g.midtermScore,
           finalScore: g.finalScore === '' ? null : g.finalScore,
         }));
-      await teacherService.inputGrades(selectedClass.classId, payload);
+      await teacherService.inputGrades(selectedClass.classId, payload, selectedSemester || undefined);
       setGradeDialog({ open: false });
       setSuccess('Nhập điểm thành công!');
       setTimeout(() => setSuccess(''), 3000);
@@ -142,7 +153,7 @@ export default function TeacherTeaching() {
 
       {view === 'list' && (
         <>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 3 }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 3, flexWrap: 'wrap' }}>
             <Avatar sx={{ width: 52, height: 52, background: 'linear-gradient(135deg, #06B6D4, #6C63FF)', boxShadow: '0 4px 20px rgba(6,182,212,0.3)' }}>
               <ClassRounded sx={{ fontSize: 28 }} />
             </Avatar>
@@ -150,6 +161,18 @@ export default function TeacherTeaching() {
               <Typography variant="h5" sx={{ color: 'text.primary', fontWeight: 800, letterSpacing: '-0.02em' }}>Lớp dạy học</Typography>
               <Typography variant="body2" sx={{ color: 'text.secondary' }}>{classrooms.length} lớp • Quản lý điểm và danh sách</Typography>
             </Box>
+            <Box sx={{ flex: 1 }} />
+            {semesters.length > 0 && (
+              <TextField select label="Học kỳ" value={selectedSemester} size="small"
+                onChange={(e) => setSelectedSemester(e.target.value)}
+                sx={{ minWidth: 200 }}>
+                {semesters.map(s => (
+                  <MenuItem key={s.id} value={s.id}>
+                    {s.name} — {s.academicYearName}{s.isCurrent ? ' ⭐' : ''}
+                  </MenuItem>
+                ))}
+              </TextField>
+            )}
           </Box>
           <Grid container spacing={2}>
             {classrooms.map((c, i) => (
@@ -221,10 +244,21 @@ export default function TeacherTeaching() {
 
       {view === 'grades' && (
         <>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 3 }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 3, flexWrap: 'wrap' }}>
             <IconButton onClick={() => setView('list')} sx={{ color: 'text.secondary' }}><ArrowBackRounded /></IconButton>
             <Typography variant="h5" sx={{ color: 'text.primary', fontWeight: 700 }}>Điểm lớp {selectedClass?.classroomName}</Typography>
             <Box sx={{ flex: 1 }} />
+            {semesters.length > 0 && (
+              <TextField select label="Học kỳ" value={selectedSemester} size="small"
+                onChange={(e) => { setSelectedSemester(e.target.value); if (selectedClass) viewGrades(selectedClass); }}
+                sx={{ minWidth: 180 }}>
+                {semesters.map(s => (
+                  <MenuItem key={s.id} value={s.id}>
+                    {s.name} — {s.academicYearName}{s.isCurrent ? ' ⭐' : ''}
+                  </MenuItem>
+                ))}
+              </TextField>
+            )}
             <Button variant="contained" startIcon={<GradeRounded />} onClick={openGradeInput}>Nhập / Sửa điểm</Button>
           </Box>
           <Card>

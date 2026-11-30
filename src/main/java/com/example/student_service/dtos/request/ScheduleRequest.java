@@ -16,4 +16,5 @@ public class ScheduleRequest {
     String day;       // MONDAY, TUESDAY, etc.
     Integer period;   // 1-10
     String scheduleType; // null=normal, HOMEROOM, CEREMONY
+    Long semesterId;
 }

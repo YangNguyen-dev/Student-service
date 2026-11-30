@@ -12,7 +12,7 @@ import lombok.*;
 @Table(
         name = "grades",
         uniqueConstraints = {
-                @UniqueConstraint(columnNames = {"student_id","subject_id"})
+                @UniqueConstraint(columnNames = {"student_id","subject_id","semester_id"})
         }
 )
 @Getter
@@ -54,5 +54,9 @@ public class Grade {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "teacher_id")
     private Teacher teacher;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "semester_id")
+    private Semester semester;
 
 }

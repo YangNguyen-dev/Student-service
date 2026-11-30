@@ -85,6 +85,12 @@ export const adminService = {
     return res.data;
   },
 
+  /** Lấy lớp học theo năm học */
+  async getClassroomsByYear(yearId) {
+    const res = await api.get(`/admin/classrooms/year/${yearId}`);
+    return res.data;
+  },
+
   /** Lấy thông tin lớp theo ID */
   async getClassroomById(classId) {
     const res = await api.get(`/admin/classrooms/${classId}`);
@@ -155,9 +161,10 @@ export const adminService = {
     return res.data;
   },
 
-  /** Lấy lịch theo lớp */
-  async getSchedulesByClass(classId) {
-    const res = await api.get(`/admin/schedules/class/${classId}`);
+  /** Lấy lịch theo lớp (và tùy chọn theo học kỳ) */
+  async getSchedulesByClass(classId, semesterId) {
+    const params = semesterId ? { semesterId } : {};
+    const res = await api.get(`/admin/schedules/class/${classId}`, { params });
     return res.data;
   },
 
@@ -178,4 +185,75 @@ export const adminService = {
     const res = await api.delete(`/admin/schedules/${scheduleId}`);
     return res.data;
   },
+
+  // ===== Năm học =====
+
+  /** Lấy tất cả năm học */
+  async getAllAcademicYears() {
+    const res = await api.get('/admin/academic-years');
+    return res.data;
+  },
+
+  /** Tạo năm học mới */
+  async createAcademicYear(data) {
+    const res = await api.post('/admin/academic-years', data);
+    return res.data;
+  },
+
+  /** Cập nhật năm học */
+  async updateAcademicYear(id, data) {
+    const res = await api.put(`/admin/academic-years/${id}`, data);
+    return res.data;
+  },
+
+  /** Xóa năm học */
+  async deleteAcademicYear(id) {
+    const res = await api.delete(`/admin/academic-years/${id}`);
+    return res.data;
+  },
+
+  // ===== Học kỳ =====
+
+  /** Lấy tất cả học kỳ */
+  async getAllSemesters() {
+    const res = await api.get('/admin/semesters');
+    return res.data;
+  },
+
+  /** Lấy học kỳ theo năm học */
+  async getSemestersByYear(yearId) {
+    const res = await api.get(`/admin/semesters/year/${yearId}`);
+    return res.data;
+  },
+
+  /** Lấy học kỳ hiện tại */
+  async getCurrentSemester() {
+    const res = await api.get('/admin/semesters/current');
+    return res.data;
+  },
+
+  /** Tạo học kỳ mới */
+  async createSemester(data) {
+    const res = await api.post('/admin/semesters', data);
+    return res.data;
+  },
+
+  /** Cập nhật học kỳ */
+  async updateSemester(id, data) {
+    const res = await api.put(`/admin/semesters/${id}`, data);
+    return res.data;
+  },
+
+  /** Xóa học kỳ */
+  async deleteSemester(id) {
+    const res = await api.delete(`/admin/semesters/${id}`);
+    return res.data;
+  },
+
+  /** Kích hoạt học kỳ */
+  async setCurrentSemester(id) {
+    const res = await api.put(`/admin/semesters/${id}/set-current`);
+    return res.data;
+  },
 };
+

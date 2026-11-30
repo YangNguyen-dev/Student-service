@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { teacherService } from '../../services/teacherService';
 import {
   Box, Typography, Card, CardContent, Grid, Avatar, CircularProgress, Alert,
-  useTheme, Divider, Chip,
+  useTheme, Divider, Chip, TextField, MenuItem,
 } from '@mui/material';
 import {
   TrendingUpRounded, SchoolRounded, ClassRounded, GradeRounded,
@@ -35,6 +35,8 @@ export default function TeacherStatistics() {
   const isDark = theme.palette.mode === 'dark';
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [semesters, setSemesters] = useState([]);
+  const [selectedSemester, setSelectedSemester] = useState('');
 
   // Homeroom stats
   const [homeroomRankData, setHomeroomRankData] = useState([]);
@@ -42,6 +44,7 @@ export default function TeacherStatistics() {
   const [homeroomRankCount, setHomeroomRankCount] = useState({ 'Giỏi': 0, 'Khá': 0, 'Trung bình': 0, 'Yếu': 0, 'Chưa xét': 0 });
   const [homeroomTotal, setHomeroomTotal] = useState(0);
   const [hasHomeroom, setHasHomeroom] = useState(true);
+  const [homeroomClassData, setHomeroomClassData] = useState(null);
 
   // Teaching stats
   const [teachingClassAvg, setTeachingClassAvg] = useState([]);
@@ -51,134 +54,145 @@ export default function TeacherStatistics() {
   const [teachingOverallAvg, setTeachingOverallAvg] = useState(null);
   const [teachingBestClass, setTeachingBestClass] = useState('—');
 
+  const loadStats = async (semId) => {
+    try {
+      // === HOMEROOM SECTION ===
+      try {
+        const [profile, classrooms] = await Promise.all([
+          teacherService.getProfile(),
+          teacherService.getMyClassrooms(),
+        ]);
+        const teacherName = profile.fullName || profile.username;
+        const homeroomClass = classrooms.find(c => c.homeroomTeacher === teacherName);
+
+        if (!homeroomClass) {
+          setHasHomeroom(false);
+        } else {
+          setHomeroomClassData(homeroomClass);
+          const [students, grades] = await Promise.all([
+            teacherService.getStudentsByClass(homeroomClass.classId),
+            teacherService.getHomeroomGrades(semId || undefined),
+          ]);
+
+          setHomeroomTotal(students.length);
+
+          const studentGrades = {};
+          const subjectMap = {};
+
+          grades.forEach(g => {
+            if (!studentGrades[g.studentId]) studentGrades[g.studentId] = [];
+            studentGrades[g.studentId].push(g);
+
+            if (g.averageScore != null) {
+              const subject = g.subjectName || 'Không rõ';
+              if (!subjectMap[subject]) subjectMap[subject] = { total: 0, count: 0 };
+              subjectMap[subject].total += g.averageScore;
+              subjectMap[subject].count++;
+            }
+          });
+
+          const rankCount = { 'Giỏi': 0, 'Khá': 0, 'Trung bình': 0, 'Yếu': 0 };
+          let ranked = 0;
+          Object.values(studentGrades).forEach(sGrades => {
+            const avg = computeStudentAverage(sGrades);
+            if (avg != null) { rankCount[getRank(avg)]++; ranked++; }
+          });
+          const chuaXet = students.length - ranked;
+          setHomeroomRankCount({ ...rankCount, 'Chưa xét': chuaXet });
+
+          setHomeroomRankData(
+            Object.entries(rankCount)
+              .filter(([, v]) => v > 0)
+              .map(([name, value]) => ({ name, value, color: RANK_COLORS[name] }))
+          );
+
+          setHomeroomSubjectAvg(
+            Object.entries(subjectMap).map(([name, { total, count }]) => ({
+              name,
+              'Điểm trung bình': Math.round((total / count) * 100) / 100,
+            }))
+          );
+        }
+      } catch {
+        setHasHomeroom(false);
+      }
+
+      // === TEACHING SECTION ===
+      try {
+        const classrooms = await teacherService.getMyClassrooms();
+        const classAvgs = [];
+        const rankByClass = [];
+        let allScores = [];
+        let passCount = 0;
+        let totalGraded = 0;
+
+        for (const cls of classrooms) {
+          try {
+            const grades = await teacherService.getGradesByClass(cls.classId, semId || undefined);
+            const validGrades = grades.filter(g => g.averageScore != null);
+            totalGraded += validGrades.length;
+            passCount += validGrades.filter(g => g.averageScore >= 5).length;
+
+            let avg = 0;
+            if (validGrades.length > 0) {
+              avg = validGrades.reduce((sum, g) => sum + g.averageScore, 0) / validGrades.length;
+              allScores.push(...validGrades.map(g => g.averageScore));
+            }
+            classAvgs.push({
+              name: cls.classroomName,
+              'Điểm trung bình': Math.round(avg * 100) / 100,
+              'Số HS': validGrades.length,
+            });
+
+            const rc = { 'Giỏi': 0, 'Khá': 0, 'Trung bình': 0, 'Yếu': 0 };
+            validGrades.forEach(g => {
+              const r = getRank(g.averageScore);
+              if (r === 'Trung bình') rc['Trung bình']++;
+              else rc[r]++;
+            });
+            rankByClass.push({ name: cls.classroomName, ...rc });
+          } catch { }
+        }
+
+        setTeachingTotal(classrooms.length);
+        setTeachingClassAvg(classAvgs);
+        setTeachingRankByClass(rankByClass);
+        if (totalGraded > 0) setTeachingPassRate(Math.round((passCount / totalGraded) * 100));
+
+        if (allScores.length > 0) {
+          const overall = allScores.reduce((a, b) => a + b, 0) / allScores.length;
+          setTeachingOverallAvg(Math.round(overall * 100) / 100);
+        }
+
+        if (classAvgs.length > 0) {
+          const best = classAvgs.reduce((a, b) => (a['Điểm trung bình'] >= b['Điểm trung bình'] ? a : b));
+          if (best['Điểm trung bình'] > 0) setTeachingBestClass(`${best.name} (${best['Điểm trung bình']})`);
+        }
+      } catch { }
+
+    } catch { setError('Không thể tải dữ liệu thống kê'); }
+  };
+
   useEffect(() => {
     (async () => {
       try {
-        // === HOMEROOM SECTION ===
-        try {
-          // Find homeroom class
-          const [profile, classrooms] = await Promise.all([
-            teacherService.getProfile(),
-            teacherService.getMyClassrooms(),
-          ]);
-          const teacherName = profile.fullName || profile.username;
-          const homeroomClass = classrooms.find(c => c.homeroomTeacher === teacherName);
-
-          if (!homeroomClass) {
-            setHasHomeroom(false);
-          } else {
-            // Get real student list (sĩ số) and grades
-            const [students, grades] = await Promise.all([
-              teacherService.getStudentsByClass(homeroomClass.classId),
-              teacherService.getHomeroomGrades(),
-            ]);
-
-            setHomeroomTotal(students.length); // Real class size
-
-            // Group grades by student
-            const studentGrades = {};
-            const subjectMap = {};
-
-            grades.forEach(g => {
-              if (!studentGrades[g.studentId]) studentGrades[g.studentId] = [];
-              studentGrades[g.studentId].push(g);
-
-              if (g.averageScore != null) {
-                const subject = g.subjectName || 'Không rõ';
-                if (!subjectMap[subject]) subjectMap[subject] = { total: 0, count: 0 };
-                subjectMap[subject].total += g.averageScore;
-                subjectMap[subject].count++;
-              }
-            });
-
-            // Rank each student, track who has no grades at all
-            const rankCount = { 'Giỏi': 0, 'Khá': 0, 'Trung bình': 0, 'Yếu': 0 };
-            let ranked = 0;
-            Object.values(studentGrades).forEach(sGrades => {
-              const avg = computeStudentAverage(sGrades);
-              if (avg != null) { rankCount[getRank(avg)]++; ranked++; }
-            });
-            // "Chưa xét" = students in class but without any ranked grade
-            const chuaXet = students.length - ranked;
-            setHomeroomRankCount({ ...rankCount, 'Chưa xét': chuaXet });
-
-            setHomeroomRankData(
-              Object.entries(rankCount)
-                .filter(([, v]) => v > 0)
-                .map(([name, value]) => ({ name, value, color: RANK_COLORS[name] }))
-            );
-
-            setHomeroomSubjectAvg(
-              Object.entries(subjectMap).map(([name, { total, count }]) => ({
-                name,
-                'Điểm trung bình': Math.round((total / count) * 100) / 100,
-              }))
-            );
-          }
-        } catch {
-          setHasHomeroom(false);
-        }
-
-        // === TEACHING SECTION (CHI TIẾT) ===
-        try {
-          const classrooms = await teacherService.getMyClassrooms();
-          const classAvgs = [];
-          const rankByClass = [];
-          let allScores = [];
-          let passCount = 0;
-          let totalGraded = 0;
-
-          for (const cls of classrooms) {
-            try {
-              const grades = await teacherService.getGradesByClass(cls.classId);
-              const validGrades = grades.filter(g => g.averageScore != null);
-              totalGraded += validGrades.length;
-              passCount += validGrades.filter(g => g.averageScore >= 5).length;
-
-              // Tính Điểm trung bình lớp
-              let avg = 0;
-              if (validGrades.length > 0) {
-                avg = validGrades.reduce((sum, g) => sum + g.averageScore, 0) / validGrades.length;
-                allScores.push(...validGrades.map(g => g.averageScore));
-              }
-              classAvgs.push({
-                name: cls.classroomName,
-                'Điểm trung bình': Math.round(avg * 100) / 100,
-                'Số HS': validGrades.length,
-              });
-
-              // Tính xếp loại từng HS trong lớp dạy
-              const rc = { 'Giỏi': 0, 'Khá': 0, 'Trung bình': 0, 'Yếu': 0 };
-              validGrades.forEach(g => {
-                const r = getRank(g.averageScore);
-                if (r === 'Trung bình') rc['Trung bình']++;
-                else rc[r]++;
-              });
-              rankByClass.push({ name: cls.classroomName, ...rc });
-            } catch { }
-          }
-
-          setTeachingTotal(classrooms.length);
-          setTeachingClassAvg(classAvgs);
-          setTeachingRankByClass(rankByClass);
-          if (totalGraded > 0) setTeachingPassRate(Math.round((passCount / totalGraded) * 100));
-
-          if (allScores.length > 0) {
-            const overall = allScores.reduce((a, b) => a + b, 0) / allScores.length;
-            setTeachingOverallAvg(Math.round(overall * 100) / 100);
-          }
-
-          // Lớp có Điểm trung bình cao nhất
-          if (classAvgs.length > 0) {
-            const best = classAvgs.reduce((a, b) => (a['Điểm trung bình'] >= b['Điểm trung bình'] ? a : b));
-            if (best['Điểm trung bình'] > 0) setTeachingBestClass(`${best.name} (${best['Điểm trung bình']})`);
-          }
-        } catch { }
-
+        const sems = await teacherService.getSemesters();
+        setSemesters(sems);
+        const current = sems.find(s => s.isCurrent);
+        const semId = current?.id || '';
+        if (current) setSelectedSemester(current.id);
+        await loadStats(semId);
       } catch { setError('Không thể tải dữ liệu thống kê'); }
       finally { setLoading(false); }
     })();
   }, []);
+
+  const handleSemesterChange = async (semId) => {
+    setSelectedSemester(semId);
+    setLoading(true);
+    await loadStats(semId);
+    setLoading(false);
+  };
 
   if (loading) return (
     <Box sx={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', p: 8, gap: 2 }}>
@@ -195,7 +209,7 @@ export default function TeacherStatistics() {
       {error && <Alert severity="warning" sx={{ mb: 2 }}>{error}</Alert>}
 
       {/* ==================== HOMEROOM SECTION ==================== */}
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 3 }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 3, flexWrap: 'wrap' }}>
         <Avatar sx={{ width: 52, height: 52, background: 'linear-gradient(135deg, #FF6584, #EC4899)', boxShadow: '0 4px 20px rgba(255,101,132,0.3)' }}>
           <HomeRounded sx={{ fontSize: 28 }} />
         </Avatar>
@@ -203,6 +217,18 @@ export default function TeacherStatistics() {
           <Typography variant="h5" sx={{ color: 'text.primary', fontWeight: 800, letterSpacing: '-0.02em' }}>Thống kê lớp chủ nhiệm</Typography>
           <Typography variant="body2" sx={{ color: 'text.secondary' }}>Kết quả học tập và xếp loại</Typography>
         </Box>
+        <Box sx={{ flex: 1 }} />
+        {semesters.length > 0 && (
+          <TextField select label="Học kỳ" value={selectedSemester} size="small"
+            onChange={(e) => handleSemesterChange(e.target.value)}
+            sx={{ minWidth: 200 }}>
+            {semesters.map(s => (
+              <MenuItem key={s.id} value={s.id}>
+                {s.name} — {s.academicYearName}{s.isCurrent ? ' ⭐' : ''}
+              </MenuItem>
+            ))}
+          </TextField>
+        )}
       </Box>
 
       {hasHomeroom ? (
