@@ -19,6 +19,7 @@ const TeacherManagement = lazy(() => import('./pages/admin/TeacherManagement'));
 const ClassroomManagement = lazy(() => import('./pages/admin/ClassroomManagement'));
 const SubjectManagement = lazy(() => import('./pages/admin/SubjectManagement'));
 const ScheduleManagement = lazy(() => import('./pages/admin/ScheduleManagement'));
+const SemesterManagement = lazy(() => import('./pages/admin/SemesterManagement'));
 const AdminStatistics = lazy(() => import('./pages/admin/AdminStatistics'));
 
 // === Trang Học sinh ===
@@ -80,6 +81,7 @@ export default function App() {
           <Route path="/admin/classrooms" element={<ClassroomManagement />} />
           <Route path="/admin/subjects" element={<SubjectManagement />} />
           <Route path="/admin/schedules" element={<ScheduleManagement />} />
+          <Route path="/admin/semesters" element={<SemesterManagement />} />
           <Route path="/admin/statistics" element={<AdminStatistics />} />
 
           {/* Học sinh */}

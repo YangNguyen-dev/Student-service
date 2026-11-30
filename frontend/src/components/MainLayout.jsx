@@ -5,13 +5,15 @@ import { useNavigate, useLocation, Outlet } from 'react-router-dom';
 import {
   Box, AppBar, Toolbar, Typography, IconButton, Avatar, Tooltip,
   useMediaQuery, useTheme, Button, Drawer, List, ListItem, ListItemButton,
-  ListItemIcon, ListItemText, Divider,
+  ListItemIcon, ListItemText, Divider, Menu, MenuItem as MuiMenuItem, Collapse,
 } from '@mui/material';
 import {
   MenuRounded, DashboardRounded, PeopleRounded, SchoolRounded, PersonRounded,
   ClassRounded, BookRounded, GradeRounded, ScheduleRounded, LogoutRounded,
   AdminPanelSettingsRounded, HomeRounded, LightModeRounded, DarkModeRounded,
-  TrendingUpRounded, CloseRounded,
+  TrendingUpRounded, CloseRounded, CalendarMonthRounded,
+  KeyboardArrowDownRounded, GroupRounded, AccountBalanceRounded,
+  ExpandLessRounded, ExpandMoreRounded,
 } from '@mui/icons-material';
 import { ROLES } from '../constants';
 
@@ -26,12 +28,28 @@ const ROLE_CONFIG = {
 const NAV_ITEMS = {
   [ROLES.ADMIN]: [
     { label: 'Tổng quan', icon: <DashboardRounded />, path: '/dashboard' },
-    { label: 'Người dùng', icon: <PeopleRounded />, path: '/admin/users' },
-    { label: 'Học sinh', icon: <SchoolRounded />, path: '/admin/students' },
-    { label: 'Giáo viên', icon: <PersonRounded />, path: '/admin/teachers' },
-    { label: 'Lớp học', icon: <ClassRounded />, path: '/admin/classrooms' },
-    { label: 'Môn học', icon: <BookRounded />, path: '/admin/subjects' },
-    { label: 'Thời khóa biểu', icon: <ScheduleRounded />, path: '/admin/schedules' },
+    {
+      label: 'Nhân sự', icon: <GroupRounded />,
+      children: [
+        { label: 'Người dùng', icon: <PeopleRounded />, path: '/admin/users' },
+        { label: 'Học sinh', icon: <SchoolRounded />, path: '/admin/students' },
+        { label: 'Giáo viên', icon: <PersonRounded />, path: '/admin/teachers' },
+      ],
+    },
+    {
+      label: 'Đào tạo', icon: <AccountBalanceRounded />,
+      children: [
+        { label: 'Lớp học', icon: <ClassRounded />, path: '/admin/classrooms' },
+        { label: 'Môn học', icon: <BookRounded />, path: '/admin/subjects' },
+      ],
+    },
+    {
+      label: 'Thời gian', icon: <CalendarMonthRounded />,
+      children: [
+        { label: 'Năm học & Học kỳ', icon: <CalendarMonthRounded />, path: '/admin/semesters' },
+        { label: 'Thời khóa biểu', icon: <ScheduleRounded />, path: '/admin/schedules' },
+      ],
+    },
     { label: 'Thống kê', icon: <TrendingUpRounded />, path: '/admin/statistics' },
   ],
   [ROLES.TEACHER]: [
@@ -61,6 +79,14 @@ export default function MainLayout() {
   const scrollRef = useRef(null);
   const isDark = mode === 'dark';
 
+  // Dropdown menu state (desktop)
+  const [menuAnchor, setMenuAnchor] = useState(null);
+  const [menuItems, setMenuItems] = useState([]);
+  const [menuLabel, setMenuLabel] = useState('');
+
+  // Mobile collapse state
+  const [mobileExpanded, setMobileExpanded] = useState('');
+
   useEffect(() => { scrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' }); }, [location.pathname]);
 
   const roleConfig = ROLE_CONFIG[user?.role] || ROLE_CONFIG.STUDENT;
@@ -68,6 +94,29 @@ export default function MainLayout() {
   const avatarSrc = user?.avatarUrl ? `/api${user.avatarUrl}` : undefined;
 
   const handleLogout = () => { logout(); navigate('/login', { replace: true }); };
+
+  // Check if any child path is active
+  const isGroupActive = (item) => {
+    if (item.path) return location.pathname === item.path;
+    if (item.children) return item.children.some(c => location.pathname === c.path);
+    return false;
+  };
+
+  // Desktop dropdown handlers
+  const handleOpenMenu = (event, item) => {
+    setMenuAnchor(event.currentTarget);
+    setMenuItems(item.children);
+    setMenuLabel(item.label);
+  };
+  const handleCloseMenu = () => {
+    setMenuAnchor(null);
+    setMenuItems([]);
+    setMenuLabel('');
+  };
+  const handleMenuItemClick = (path) => {
+    navigate(path);
+    handleCloseMenu();
+  };
 
   const headerBg = isDark ? 'rgba(15,17,23,0.95)' : 'rgba(255,255,255,0.92)';
   const textPrimary = isDark ? '#E8EAED' : '#1A1A2E';
@@ -119,12 +168,20 @@ export default function MainLayout() {
           {!isMobile && (
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.3, flex: 1 }}>
               {navItems.map((item) => {
-                const isActive = location.pathname === item.path;
+                const isActive = isGroupActive(item);
+                const hasChildren = !!item.children;
+                const isMenuOpen = menuLabel === item.label && Boolean(menuAnchor);
+
                 return (
                   <Button
-                    key={item.path}
-                    onClick={() => navigate(item.path)}
+                    key={item.label}
+                    onClick={(e) => hasChildren ? handleOpenMenu(e, item) : navigate(item.path)}
                     startIcon={item.icon}
+                    endIcon={hasChildren ? <KeyboardArrowDownRounded sx={{
+                      fontSize: '16px !important',
+                      transition: 'transform 0.2s',
+                      transform: isMenuOpen ? 'rotate(180deg)' : 'rotate(0deg)',
+                    }} /> : undefined}
                     size="small"
                     sx={{
                       color: isActive ? roleConfig.color : textSecondary,
@@ -149,6 +206,10 @@ export default function MainLayout() {
                       '& .MuiButton-startIcon': {
                         mr: 0.5,
                         '& .MuiSvgIcon-root': { fontSize: 18 },
+                      },
+                      '& .MuiButton-endIcon': {
+                        ml: 0.2,
+                        '& .MuiSvgIcon-root': { fontSize: 16 },
                       },
                     }}
                   >
@@ -229,6 +290,78 @@ export default function MainLayout() {
         </Toolbar>
       </AppBar>
 
+      {/* ═══ DESKTOP DROPDOWN MENU ═══ */}
+      <Menu
+        anchorEl={menuAnchor}
+        open={Boolean(menuAnchor)}
+        onClose={handleCloseMenu}
+        transformOrigin={{ horizontal: 'left', vertical: 'top' }}
+        anchorOrigin={{ horizontal: 'left', vertical: 'bottom' }}
+        slotProps={{
+          paper: {
+            elevation: 8,
+            sx: {
+              mt: 0.5,
+              minWidth: 200,
+              borderRadius: 2.5,
+              background: isDark ? '#1E2132' : '#fff',
+              border: `1px solid ${dividerColor}`,
+              boxShadow: isDark
+                ? '0 8px 32px rgba(0,0,0,0.5)'
+                : '0 8px 32px rgba(0,0,0,0.12)',
+              overflow: 'visible',
+              '&::before': {
+                content: '""', display: 'block', position: 'absolute',
+                top: 0, left: 20, width: 10, height: 10,
+                bgcolor: isDark ? '#1E2132' : '#fff',
+                transform: 'translateY(-50%) rotate(45deg)',
+                borderLeft: `1px solid ${dividerColor}`,
+                borderTop: `1px solid ${dividerColor}`,
+                zIndex: 0,
+              },
+            },
+          },
+        }}
+      >
+        {menuItems.map((child) => {
+          const isChildActive = location.pathname === child.path;
+          return (
+            <MuiMenuItem
+              key={child.path}
+              onClick={() => handleMenuItemClick(child.path)}
+              sx={{
+                py: 1.2, px: 2, mx: 0.8, my: 0.3,
+                borderRadius: 1.5,
+                gap: 1.5,
+                backgroundColor: isChildActive ? `${roleConfig.color}12` : 'transparent',
+                '&:hover': {
+                  backgroundColor: isChildActive ? `${roleConfig.color}18` : isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.04)',
+                },
+                transition: 'all 0.15s ease',
+              }}
+            >
+              <Box sx={{ color: isChildActive ? roleConfig.color : textSecondary, display: 'flex', alignItems: 'center' }}>
+                {child.icon}
+              </Box>
+              <Typography sx={{
+                fontSize: '0.85rem',
+                fontWeight: isChildActive ? 700 : 500,
+                color: isChildActive ? roleConfig.color : textPrimary,
+              }}>
+                {child.label}
+              </Typography>
+              {isChildActive && (
+                <Box sx={{
+                  width: 6, height: 6, borderRadius: '50%',
+                  backgroundColor: roleConfig.color,
+                  ml: 'auto',
+                }} />
+              )}
+            </MuiMenuItem>
+          );
+        })}
+      </Menu>
+
       {/* ═══ MOBILE DRAWER ═══ */}
       <Drawer
         anchor="right"
@@ -236,7 +369,7 @@ export default function MainLayout() {
         onClose={() => setMobileOpen(false)}
         sx={{
           '& .MuiDrawer-paper': {
-            width: 260, background: isDark ? '#1A1D2E' : '#fff',
+            width: 280, background: isDark ? '#1A1D2E' : '#fff',
             border: 'none',
           },
         }}
@@ -250,7 +383,72 @@ export default function MainLayout() {
         <Divider sx={{ borderColor: dividerColor }} />
         <List sx={{ px: 1, py: 1 }}>
           {navItems.map((item) => {
-            const isActive = location.pathname === item.path;
+            const hasChildren = !!item.children;
+            const isActive = isGroupActive(item);
+            const isExpanded = mobileExpanded === item.label;
+
+            if (hasChildren) {
+              return (
+                <Box key={item.label}>
+                  <ListItem disablePadding sx={{ mb: 0.3 }}>
+                    <ListItemButton
+                      onClick={() => setMobileExpanded(isExpanded ? '' : item.label)}
+                      sx={{
+                        borderRadius: 2, py: 1,
+                        backgroundColor: isActive ? `${roleConfig.color}12` : 'transparent',
+                        '&:hover': { backgroundColor: isActive ? `${roleConfig.color}18` : isDark ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.03)' },
+                      }}
+                    >
+                      <ListItemIcon sx={{ minWidth: 36, color: isActive ? roleConfig.color : textSecondary }}>
+                        {item.icon}
+                      </ListItemIcon>
+                      <ListItemText
+                        primary={item.label}
+                        primaryTypographyProps={{
+                          fontSize: '0.85rem', fontWeight: isActive ? 700 : 500,
+                          color: isActive ? textPrimary : textSecondary,
+                        }}
+                      />
+                      {isExpanded ? <ExpandLessRounded sx={{ color: textSecondary, fontSize: 20 }} /> : <ExpandMoreRounded sx={{ color: textSecondary, fontSize: 20 }} />}
+                    </ListItemButton>
+                  </ListItem>
+                  <Collapse in={isExpanded} timeout="auto" unmountOnExit>
+                    <List component="div" disablePadding>
+                      {item.children.map((child) => {
+                        const isChildActive = location.pathname === child.path;
+                        return (
+                          <ListItem key={child.path} disablePadding sx={{ mb: 0.2 }}>
+                            <ListItemButton
+                              onClick={() => { navigate(child.path); setMobileOpen(false); }}
+                              sx={{
+                                borderRadius: 2, py: 0.8, pl: 5,
+                                backgroundColor: isChildActive ? `${roleConfig.color}12` : 'transparent',
+                                '&:hover': { backgroundColor: isChildActive ? `${roleConfig.color}18` : isDark ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.03)' },
+                              }}
+                            >
+                              <ListItemIcon sx={{ minWidth: 30, color: isChildActive ? roleConfig.color : textSecondary }}>
+                                {child.icon}
+                              </ListItemIcon>
+                              <ListItemText
+                                primary={child.label}
+                                primaryTypographyProps={{
+                                  fontSize: '0.8rem', fontWeight: isChildActive ? 700 : 500,
+                                  color: isChildActive ? textPrimary : textSecondary,
+                                }}
+                              />
+                              {isChildActive && (
+                                <Box sx={{ width: 6, height: 6, borderRadius: '50%', backgroundColor: roleConfig.color }} />
+                              )}
+                            </ListItemButton>
+                          </ListItem>
+                        );
+                      })}
+                    </List>
+                  </Collapse>
+                </Box>
+              );
+            }
+
             return (
               <ListItem key={item.path} disablePadding sx={{ mb: 0.3 }}>
                 <ListItemButton
@@ -309,3 +507,4 @@ export default function MainLayout() {
     </Box>
   );
 }
+

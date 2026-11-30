@@ -33,4 +33,20 @@ public interface ScheduleRepository extends JpaRepository<Schedule, Long> {
 
     /** Kiểm tra trùng lịch GV: cùng GV, cùng ngày, cùng tiết */
     Optional<Schedule> findByTeacher_IdAndDayAndPeriod(Long teacherId, Day day, Integer period);
+
+    // ===== Queries lọc theo Học kỳ =====
+
+    /** Lấy lịch theo lớp + học kỳ */
+    @EntityGraph(attributePaths = {"classroom", "teacher", "subject", "semester"})
+    List<Schedule> findByClassroom_ClassIdAndSemester_Id(Long classId, Long semesterId);
+
+    /** Lấy lịch theo giáo viên + học kỳ */
+    @EntityGraph(attributePaths = {"classroom", "teacher", "subject", "semester"})
+    List<Schedule> findByTeacher_IdAndSemester_Id(Long teacherId, Long semesterId);
+
+    /** Kiểm tra trùng lịch lớp theo kỳ */
+    Optional<Schedule> findByClassroom_ClassIdAndDayAndPeriodAndSemester_Id(Long classId, Day day, Integer period, Long semesterId);
+
+    /** Kiểm tra trùng lịch GV theo kỳ */
+    Optional<Schedule> findByTeacher_IdAndDayAndPeriodAndSemester_Id(Long teacherId, Day day, Integer period, Long semesterId);
 }

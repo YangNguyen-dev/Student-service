@@ -34,7 +34,7 @@ public class ApplicationInitConfig {
                 User admin = User.builder()
                         .username("admin")
                         .email("duonghoangfc6@gmail.com")
-                        .passwordHash(passwordEncoder.encode("admin"))
+                        .passwordHash(passwordEncoder.encode("admin123"))
                         .build();
 
                 repo.save(admin);

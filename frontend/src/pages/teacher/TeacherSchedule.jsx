@@ -3,7 +3,7 @@ import { teacherService } from '../../services/teacherService';
 import {
   Box, Typography, Card, CardContent, Table, TableBody, TableCell, TableContainer,
   TableHead, TableRow, CircularProgress, Alert, Avatar, Grid, Chip, Tooltip,
-  useTheme,
+  useTheme, TextField, MenuItem,
 } from '@mui/material';
 import {
   ScheduleRounded, AccessTimeRounded, TodayRounded, ClassRounded,
@@ -41,14 +41,31 @@ export default function TeacherSchedule() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const todayValue = getCurrentDayValue();
+  const [semesters, setSemesters] = useState([]);
+  const [selectedSemester, setSelectedSemester] = useState('');
 
   useEffect(() => {
     (async () => {
-      try { setSchedule(await teacherService.getMySchedule()); }
+      try {
+        const [s, sems] = await Promise.all([
+          teacherService.getMySchedule(),
+          teacherService.getSemesters(),
+        ]);
+        setSchedule(s); setSemesters(sems);
+        const current = sems.find(sem => sem.isCurrent);
+        if (current) setSelectedSemester(current.id);
+      }
       catch { setError('Không thể tải lịch dạy'); }
       finally { setLoading(false); }
     })();
   }, []);
+
+  const handleSemesterChange = async (semId) => {
+    setSelectedSemester(semId);
+    try {
+      setSchedule(await teacherService.getMySchedule(semId || undefined));
+    } catch { setError('Không thể tải lịch dạy'); }
+  };
 
   const grid = {};
   PERIODS.forEach(p => { grid[p] = {}; DAYS.forEach(d => { grid[p][d.value] = null; }); });
@@ -71,7 +88,7 @@ export default function TeacherSchedule() {
     }}>
       {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
 
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 3 }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 3, flexWrap: 'wrap' }}>
         <Avatar sx={{ width: 52, height: 52, background: 'linear-gradient(135deg, #10B981, #06B6D4)', boxShadow: '0 4px 20px rgba(16,185,129,0.3)' }}>
           <ScheduleRounded sx={{ fontSize: 28 }} />
         </Avatar>
@@ -79,6 +96,18 @@ export default function TeacherSchedule() {
           <Typography variant="h5" sx={{ color: 'text.primary', fontWeight: 800, letterSpacing: '-0.02em' }}>Lịch dạy</Typography>
           <Typography variant="body2" sx={{ color: 'text.secondary' }}>Thời khóa biểu giảng dạy hàng tuần</Typography>
         </Box>
+        <Box sx={{ flex: 1 }} />
+        {semesters.length > 0 && (
+          <TextField select label="Học kỳ" value={selectedSemester} size="small"
+            onChange={(e) => handleSemesterChange(e.target.value)}
+            sx={{ minWidth: 200 }}>
+            {semesters.map(s => (
+              <MenuItem key={s.id} value={s.id}>
+                {s.name} — {s.academicYearName}{s.isCurrent ? ' ⭐' : ''}
+              </MenuItem>
+            ))}
+          </TextField>
+        )}
       </Box>
 
       <Box sx={{ display: 'flex', gap: 2, mb: 3, flexWrap: 'wrap' }}>

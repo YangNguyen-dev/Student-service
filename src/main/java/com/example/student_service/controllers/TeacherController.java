@@ -5,6 +5,7 @@ import com.example.student_service.dtos.request.ProfileUpdateRequest;
 import com.example.student_service.dtos.response.*;
 import com.example.student_service.entities.Grade;
 import com.example.student_service.mapper.UserMapper;
+import com.example.student_service.repositories.SemesterRepository;
 import com.example.student_service.services.teacher.TeacherServiceImp;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
@@ -23,6 +24,7 @@ public class TeacherController {
 
     TeacherServiceImp teacherService;
     UserMapper userMapper;
+    SemesterRepository semesterRepository;
 
     // 🔹 lấy userId từ token
     private Long getUserId(Authentication authentication) {
@@ -67,32 +69,36 @@ public class TeacherController {
         ).stream().map(userMapper::toStudentResponse).collect(Collectors.toList());
     }
 
-    // 🔹 xem điểm đã nhập cho lớp
+    // 🔹 xem điểm đã nhập cho lớp (theo học kỳ)
     @GetMapping("/class/{classId}/grades")
     public List<GradeResponse> getGradesByClass(
             Authentication authentication,
-            @PathVariable Long classId
+            @PathVariable Long classId,
+            @RequestParam(required = false) Long semesterId
     ) {
         return teacherService.getGradesByClass(
                 getUserId(authentication),
-                classId
+                classId,
+                semesterId
         ).stream().map(userMapper::toGradeResponse).collect(Collectors.toList());
     }
 
-    // 🔹 lịch dạy
+    // 🔹 lịch dạy (theo học kỳ)
     @GetMapping("/schedule")
-    public List<ScheduleResponse> getMySchedule(Authentication authentication) {
-        return teacherService.getMySchedules(getUserId(authentication)).stream()
+    public List<ScheduleResponse> getMySchedule(Authentication authentication,
+                                                  @RequestParam(required = false) Long semesterId) {
+        return teacherService.getMySchedules(getUserId(authentication), semesterId).stream()
                 .map(userMapper::toScheduleResponse)
                 .collect(Collectors.toList());
     }
 
-    // 🔥 nhập điểm (batch)
+    // 🔥 nhập điểm (batch, theo học kỳ)
     @PostMapping("/grades")
     public String inputGrades(
             Authentication authentication,
             @RequestBody List<EnterGradeRequest> requests,
-            @RequestParam Long classId
+            @RequestParam Long classId,
+            @RequestParam(required = false) Long semesterId
     ) {
 
         List<Grade> grades = requests.stream()
@@ -102,17 +108,27 @@ public class TeacherController {
         teacherService.inputGrades(
                 getUserId(authentication),
                 classId,
+                semesterId,
                 grades
         );
 
         return "Nhập điểm thành công";
     }
 
-    // 🔹 GVCN xem bảng điểm học sinh lớp chủ nhiệm
+    // 🔹 GVCN xem bảng điểm học sinh lớp chủ nhiệm (theo học kỳ)
     @GetMapping("/homeroom/grades")
-    public List<GradeResponse> getHomeroomGrades(Authentication authentication) {
-        return teacherService.getHomeroomGrades(getUserId(authentication)).stream()
+    public List<GradeResponse> getHomeroomGrades(Authentication authentication,
+                                                   @RequestParam(required = false) Long semesterId) {
+        return teacherService.getHomeroomGrades(getUserId(authentication), semesterId).stream()
                 .map(userMapper::toGradeResponse)
+                .collect(Collectors.toList());
+    }
+
+    // 🔹 Lấy danh sách học kỳ (cho filter)
+    @GetMapping("/semesters")
+    public List<SemesterResponse> getSemesters() {
+        return semesterRepository.findAllByOrderByAcademicYear_NameDescNameAsc().stream()
+                .map(userMapper::toSemesterResponse)
                 .collect(Collectors.toList());
     }
 }

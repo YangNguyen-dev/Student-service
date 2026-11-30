@@ -3,7 +3,7 @@ import { studentService } from '../../services/studentService';
 import {
   Box, Typography, Card, CardContent, Table, TableBody, TableCell, TableContainer,
   TableHead, TableRow, CircularProgress, Alert, Avatar, Grid, Chip, Tooltip,
-  useTheme,
+  useTheme, TextField, MenuItem,
 } from '@mui/material';
 import {
   ScheduleRounded, ClassRounded, PersonRounded, AccessTimeRounded,
@@ -56,16 +56,31 @@ export default function StudentSchedule() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const todayValue = getCurrentDayValue();
+  const [semesters, setSemesters] = useState([]);
+  const [selectedSemester, setSelectedSemester] = useState('');
 
   useEffect(() => {
     (async () => {
       try {
-        const [s, c] = await Promise.all([studentService.getSchedule(), studentService.getClassroom()]);
-        setSchedule(s); setClassroom(c);
+        const [s, c, sems] = await Promise.all([
+          studentService.getSchedule(),
+          studentService.getClassroom(),
+          studentService.getSemesters(),
+        ]);
+        setSchedule(s); setClassroom(c); setSemesters(sems);
+        const current = sems.find(sem => sem.isCurrent);
+        if (current) setSelectedSemester(current.id);
       } catch { setError('Không thể tải dữ liệu'); }
       finally { setLoading(false); }
     })();
   }, []);
+
+  const handleSemesterChange = async (semId) => {
+    setSelectedSemester(semId);
+    try {
+      setSchedule(await studentService.getSchedule(semId || undefined));
+    } catch { setError('Không thể tải lịch học'); }
+  };
 
   // Build grid
   const grid = {};
@@ -93,7 +108,7 @@ export default function StudentSchedule() {
       '@keyframes slideUp': { from: { opacity: 0, transform: 'translateY(20px)' }, to: { opacity: 1, transform: 'none' } },
     }}>
       {/* Header */}
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 3 }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 3, flexWrap: 'wrap' }}>
         <Avatar sx={{
           width: 52, height: 52,
           background: 'linear-gradient(135deg, #06B6D4, #6C63FF)',
@@ -110,6 +125,18 @@ export default function StudentSchedule() {
             Lịch học hàng tuần
           </Typography>
         </Box>
+        <Box sx={{ flex: 1 }} />
+        {semesters.length > 0 && (
+          <TextField select label="Học kỳ" value={selectedSemester} size="small"
+            onChange={(e) => handleSemesterChange(e.target.value)}
+            sx={{ minWidth: 200 }}>
+            {semesters.map(s => (
+              <MenuItem key={s.id} value={s.id}>
+                {s.name} — {s.academicYearName}{s.isCurrent ? ' ⭐' : ''}
+              </MenuItem>
+            ))}
+          </TextField>
+        )}
       </Box>
 
       {/* Summary Cards */}
