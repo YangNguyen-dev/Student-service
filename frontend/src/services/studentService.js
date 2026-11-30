@@ -17,15 +17,17 @@ export const studentService = {
     return res.data;
   },
 
-  /** Lấy bảng điểm */
-  async getGrades() {
-    const res = await api.get('/students/grades');
+  /** Lấy bảng điểm (theo học kỳ) */
+  async getGrades(semesterId) {
+    const params = semesterId ? { semesterId } : {};
+    const res = await api.get('/students/grades', { params });
     return res.data;
   },
 
-  /** Lấy thời khóa biểu */
-  async getSchedule() {
-    const res = await api.get('/students/schedule');
+  /** Lấy thời khóa biểu (theo học kỳ) */
+  async getSchedule(semesterId) {
+    const params = semesterId ? { semesterId } : {};
+    const res = await api.get('/students/schedule', { params });
     return res.data;
   },
 
@@ -38,6 +40,12 @@ export const studentService = {
   /** Đổi mật khẩu */
   async changePassword(data) {
     const res = await api.put('/change-password', data);
+    return res.data;
+  },
+
+  /** Lấy danh sách học kỳ (cho filter) */
+  async getSemesters() {
+    const res = await api.get('/students/semesters');
     return res.data;
   },
 };

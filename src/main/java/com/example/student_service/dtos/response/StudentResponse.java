@@ -19,6 +19,8 @@ public class StudentResponse {
     String email;
     LocalDate dateOfBirth;
     Gender gender;
+    Long classId;
     String classroomName;
+    String academicYearName;
     String avatarUrl;
 }

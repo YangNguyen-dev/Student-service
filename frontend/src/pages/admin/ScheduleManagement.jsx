@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import { adminService } from '../../services/adminService';
 import {
   Box, Typography, Card, CardContent, Table, TableBody, TableCell, TableContainer,
@@ -37,6 +37,10 @@ export default function ScheduleManagement() {
   const [dialog, setDialog] = useState({ open: false, mode: 'add', data: null });
   const [form, setForm] = useState({ classId: '', subjectId: '', teacherId: '', day: 'MONDAY', period: 1 });
   const [saving, setSaving] = useState(false);
+  const [semesters, setSemesters] = useState([]);
+  const [selectedSemester, setSelectedSemester] = useState('');
+  const [academicYears, setAcademicYears] = useState([]);
+  const [selectedYear, setSelectedYear] = useState('');
 
   // Batch mode state
   const [batchMode, setBatchMode] = useState(false);
@@ -51,6 +55,12 @@ export default function ScheduleManagement() {
     { subjectId: HOMEROOM_ID, subjectName: '🏫 Sinh hoạt lớp' },
     { subjectId: CEREMONY_ID, subjectName: '🚩 Chào cờ' },
   ], [subjects]);
+
+  // Filtered classrooms by selected year
+  const filteredClassrooms = useMemo(() => {
+    if (!selectedYear) return classrooms;
+    return classrooms.filter(c => c.academicYearId?.toString() === selectedYear.toString());
+  }, [classrooms, selectedYear]);
 
   // Get current classroom info
   const currentClassroom = useMemo(
@@ -94,28 +104,42 @@ export default function ScheduleManagement() {
   useEffect(() => {
     (async () => {
       try {
-        const [cls, subs, tchs] = await Promise.all([
+        const [cls, subs, tchs, sems, years] = await Promise.all([
           adminService.getAllClassrooms(),
           adminService.getAllSubjects(),
           adminService.getAllTeachers(),
+          adminService.getAllSemesters(),
+          adminService.getAllAcademicYears(),
         ]);
         setClassrooms(cls);
         setSubjects(subs);
         setTeachers(tchs);
+        setSemesters(sems);
+        setAcademicYears(years);
+        const currentSem = sems.find(s => s.isCurrent);
+        const semId = currentSem?.id || '';
+        if (currentSem) setSelectedSemester(currentSem.id);
         if (cls.length > 0) {
           setSelectedClass(cls[0].classId);
-          setSchedules(await adminService.getSchedulesByClass(cls[0].classId));
+          setSchedules(await adminService.getSchedulesByClass(cls[0].classId, semId || undefined));
         }
       } catch { setError('Không thể tải dữ liệu'); }
       finally { setLoading(false); }
     })();
   }, []);
 
-  const loadSchedules = async (classId) => {
-    setSelectedClass(classId);
+  const loadSchedules = async (classId, semId) => {
+    if (classId !== undefined) setSelectedClass(classId);
+    const cId = classId !== undefined ? classId : selectedClass;
+    const sId = semId !== undefined ? semId : selectedSemester;
     try {
-      setSchedules(await adminService.getSchedulesByClass(classId));
+      setSchedules(await adminService.getSchedulesByClass(cId, sId || undefined));
     } catch { setError('Không thể tải lịch'); }
+  };
+
+  const handleSemesterChange = async (semId) => {
+    setSelectedSemester(semId);
+    await loadSchedules(undefined, semId);
   };
 
   // Click empty cell → open dialog pre-filled with day+period
@@ -146,14 +170,14 @@ export default function ScheduleManagement() {
   const handleSave = async () => {
     setSaving(true);
     try {
-      // For homeroom, we need to send a null/special subjectId or handle it
       const payload = { ...form };
+      if (selectedSemester) payload.semesterId = selectedSemester;
       if (payload.subjectId === HOMEROOM_ID) {
         payload.subjectId = null;
         payload.scheduleType = 'HOMEROOM';
       } else if (payload.subjectId === CEREMONY_ID) {
         payload.subjectId = null;
-        payload.teacherId = null; // Chào cờ không cần GV
+        payload.teacherId = null;
         payload.scheduleType = 'CEREMONY';
       } else {
         payload.scheduleType = null;
@@ -167,7 +191,7 @@ export default function ScheduleManagement() {
       }
       setDialog({ open: false, mode: 'add', data: null });
       setTimeout(() => setSuccess(''), 3000);
-      await loadSchedules(selectedClass);
+      await loadSchedules();
     } catch (e) { setError(e.response?.data?.message || 'Lưu thất bại'); }
     finally { setSaving(false); }
   };
@@ -177,7 +201,7 @@ export default function ScheduleManagement() {
       await adminService.deleteSchedule(scheduleId);
       setSuccess('Xóa thành công!');
       setTimeout(() => setSuccess(''), 3000);
-      await loadSchedules(selectedClass);
+      await loadSchedules();
     } catch { setError('Xóa thất bại'); }
   };
 
@@ -186,7 +210,7 @@ export default function ScheduleManagement() {
     setBatchSaving(true);
     try {
       await adminService.deleteSchedule(scheduleId);
-      await loadSchedules(selectedClass);
+      await loadSchedules();
     } catch { setError('Xóa thất bại'); }
     finally { setBatchSaving(false); }
   };
@@ -204,12 +228,13 @@ export default function ScheduleManagement() {
       const payload = {
         classId: selectedClass,
         subjectId: (isHomeroom || isCeremony) ? null : batchSubject,
-        teacherId: isCeremony ? null : batchTeacher, // Chào cờ không cần GV
+        teacherId: isCeremony ? null : batchTeacher,
         scheduleType: isHomeroom ? 'HOMEROOM' : isCeremony ? 'CEREMONY' : null,
         day, period,
       };
+      if (selectedSemester) payload.semesterId = selectedSemester;
       await adminService.createSchedule(payload);
-      await loadSchedules(selectedClass);
+      await loadSchedules();
     } catch (e) { setError(e.response?.data?.message || 'Thêm thất bại'); }
     finally { setBatchSaving(false); }
   };
@@ -258,12 +283,43 @@ export default function ScheduleManagement() {
           <Typography variant="body2" sx={{ color: 'text.secondary' }}>Xếp lịch và quản lý tiết học</Typography>
         </Box>
         <Box sx={{ flex: 1 }} />
+        <FormControl size="small" sx={{ minWidth: 150 }}>
+          <InputLabel>Năm học</InputLabel>
+          <Select value={selectedYear} label="Năm học" onChange={(e) => {
+            setSelectedYear(e.target.value);
+            // Auto-select first class of the filtered year
+            const yearVal = e.target.value;
+            const filtered = yearVal ? classrooms.filter(c => c.academicYearId?.toString() === yearVal.toString()) : classrooms;
+            if (filtered.length > 0) {
+              setSelectedClass(filtered[0].classId);
+              loadSchedules(filtered[0].classId);
+            }
+          }}>
+            <MenuItem value="">Tất cả năm</MenuItem>
+            {academicYears.map(y => <MenuItem key={y.id} value={y.id}>{y.name}</MenuItem>)}
+          </Select>
+        </FormControl>
         <FormControl size="small" sx={{ minWidth: 160 }}>
           <InputLabel>Chọn lớp</InputLabel>
           <Select value={selectedClass} label="Chọn lớp" onChange={(e) => loadSchedules(e.target.value)}>
-            {classrooms.map(c => <MenuItem key={c.classId} value={c.classId}>{c.classroomName}</MenuItem>)}
+            {filteredClassrooms.map(c => (
+              <MenuItem key={c.classId} value={c.classId}>
+                {c.classroomName}{c.academicYearName && !selectedYear ? ` (${c.academicYearName})` : ''}
+              </MenuItem>
+            ))}
           </Select>
         </FormControl>
+        {semesters.length > 0 && (
+          <TextField select label="Học kỳ" value={selectedSemester} size="small"
+            onChange={(e) => handleSemesterChange(e.target.value)}
+            sx={{ minWidth: 200 }}>
+            {semesters.map(s => (
+              <MenuItem key={s.id} value={s.id}>
+                {s.name} — {s.academicYearName}{s.isCurrent ? ' ⭐' : ''}
+              </MenuItem>
+            ))}
+          </TextField>
+        )}
         {!batchMode && !batchDeleteMode ? (
           <Box sx={{ display: 'flex', gap: 1 }}>
             <Button variant="contained" startIcon={<TouchAppRounded />} onClick={startBatch}

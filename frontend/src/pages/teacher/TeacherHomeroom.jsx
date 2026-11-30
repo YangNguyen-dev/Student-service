@@ -3,7 +3,7 @@ import { teacherService } from '../../services/teacherService';
 import {
   Box, Typography, Card, CardContent, Table, TableBody, TableCell, TableContainer,
   TableHead, TableRow, CircularProgress, Alert, Avatar, Chip, Grid, Collapse,
-  IconButton, Tooltip, useTheme,
+  IconButton, Tooltip, useTheme, TextField, MenuItem,
 } from '@mui/material';
 import {
   HomeRounded, SchoolRounded, KeyboardArrowDownRounded, KeyboardArrowUpRounded,
@@ -43,21 +43,35 @@ export default function TeacherHomeroom() {
   const [error, setError] = useState('');
   const [noHomeroom, setNoHomeroom] = useState(false);
   const [expandedId, setExpandedId] = useState(null);
+  const [semesters, setSemesters] = useState([]);
+  const [selectedSemester, setSelectedSemester] = useState('');
+
+  const loadGrades = async (semId) => {
+    try {
+      const grs = await teacherService.getHomeroomGrades(semId || undefined);
+      setGrades(grs);
+    } catch { /* ignore */ }
+  };
 
   useEffect(() => {
     (async () => {
       try {
-        const [profile, classrooms] = await Promise.all([
+        const [profile, classrooms, sems] = await Promise.all([
           teacherService.getProfile(),
           teacherService.getMyClassrooms(),
+          teacherService.getSemesters(),
         ]);
+        setSemesters(sems);
+        const current = sems.find(s => s.isCurrent);
+        if (current) setSelectedSemester(current.id);
+
         const teacherName = profile.fullName || profile.username;
         const found = classrooms.find((c) => c.homeroomTeacher === teacherName);
         if (found) {
           setHomeroomClass(found);
           const [sts, grs] = await Promise.all([
             teacherService.getStudentsByClass(found.classId),
-            teacherService.getHomeroomGrades(),
+            teacherService.getHomeroomGrades(current?.id || undefined),
           ]);
           setStudents(sts);
           setGrades(grs);
@@ -71,6 +85,11 @@ export default function TeacherHomeroom() {
       }
     })();
   }, []);
+
+  const handleSemesterChange = async (semId) => {
+    setSelectedSemester(semId);
+    await loadGrades(semId);
+  };
 
   // Group grades by studentId
   const gradesByStudent = {};
@@ -95,7 +114,7 @@ export default function TeacherHomeroom() {
     }}>
       {error && <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError('')}>{error}</Alert>}
 
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 3 }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 3, flexWrap: 'wrap' }}>
         <Avatar sx={{ width: 52, height: 52, background: 'linear-gradient(135deg, #FF6584, #FF8FA3)', boxShadow: '0 4px 20px rgba(255,101,132,0.3)' }}>
           <HomeRounded sx={{ fontSize: 28 }} />
         </Avatar>
@@ -105,6 +124,18 @@ export default function TeacherHomeroom() {
             {homeroomClass ? homeroomClass.classroomName : 'Không có'}
           </Typography>
         </Box>
+        <Box sx={{ flex: 1 }} />
+        {semesters.length > 0 && !noHomeroom && (
+          <TextField select label="Học kỳ" value={selectedSemester} size="small"
+            onChange={(e) => handleSemesterChange(e.target.value)}
+            sx={{ minWidth: 200 }}>
+            {semesters.map(s => (
+              <MenuItem key={s.id} value={s.id}>
+                {s.name} — {s.academicYearName}{s.isCurrent ? ' ⭐' : ''}
+              </MenuItem>
+            ))}
+          </TextField>
+        )}
       </Box>
 
       {noHomeroom ? (

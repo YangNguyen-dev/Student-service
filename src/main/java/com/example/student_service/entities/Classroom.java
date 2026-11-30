@@ -7,7 +7,9 @@ import jakarta.persistence.Id;
 import java.util.List;
 
 @Entity
-@Table(name = "classrooms")
+@Table(name = "classrooms", uniqueConstraints = {
+        @UniqueConstraint(columnNames = {"classroom_name", "academic_year_id"})
+})
 @Getter
 @Setter
 @NoArgsConstructor
@@ -20,11 +22,15 @@ public class Classroom {
     @Column(name = "class_id")
     private Long classId;
 
-    @Column(name = "classroom_name", nullable = false, unique = true)
+    @Column(name = "classroom_name", nullable = false)
     private String classroomName;
 
     @Column(name = "max_students")
     private Integer maxStudents;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "academic_year_id")
+    private AcademicYear academicYear;
 
     @OneToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "teacher_id", unique = true)

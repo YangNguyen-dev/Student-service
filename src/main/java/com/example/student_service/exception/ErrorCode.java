@@ -25,6 +25,11 @@ public enum ErrorCode {
     SCHEDULE_NOT_FOUND(1014, "Schedule not found"),
     SCHEDULE_CLASS_CONFLICT(1015, "Lớp đã có tiết học vào thời điểm này"),
     SCHEDULE_TEACHER_CONFLICT(1016, "Giáo viên đã có lịch dạy vào thời điểm này"),
+    ACADEMIC_YEAR_NOT_FOUND(1017, "Không tìm thấy năm học"),
+    ACADEMIC_YEAR_EXISTS(1018, "Tên năm học đã tồn tại"),
+    SEMESTER_NOT_FOUND(1019, "Không tìm thấy học kỳ"),
+    SEMESTER_EXISTS(1020, "Học kỳ đã tồn tại trong năm học này"),
+    NO_CURRENT_SEMESTER(1021, "Chưa có học kỳ nào được kích hoạt"),
     ;
     int code;
     String message;

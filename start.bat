@@ -6,11 +6,11 @@ echo ============================================
 echo.
 
 echo [1/2] Dang khoi dong Backend (Spring Boot)...
-start "Backend - Spring Boot" cmd /k "cd /d d:\DACN\Student_service && gradlew.bat bootRun"
+start "Backend - Spring Boot" cmd /k "cd /d D:\Data\DACN\Student_service && gradlew.bat bootRun"
 
 echo [2/2] Dang khoi dong Frontend (Vite)...
 timeout /t 5 /nobreak >nul
-start "Frontend - Vite" cmd /k "cd /d d:\DACN\Student_service\frontend && npm run dev"
+start "Frontend - Vite" cmd /k "cd /d D:\Data\DACN\Student_service\frontend && npm run dev"
 
 echo.
 echo ============================================

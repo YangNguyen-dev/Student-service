@@ -1,12 +1,12 @@
 import { useState, useEffect } from 'react';
 import { adminService } from '../../services/adminService';
 import {
-  Box, Typography, Card, CardContent, Grid, Avatar, CircularProgress, Alert,
-  useTheme,
+  Box, Typography, Card, CardContent, Avatar, CircularProgress, Alert,
+  useTheme, FormControl, InputLabel, Select, MenuItem,
 } from '@mui/material';
 import {
   PeopleRounded, SchoolRounded, PersonRounded, ClassRounded, BookRounded,
-  TrendingUpRounded, ScheduleRounded,
+  TrendingUpRounded, ScheduleRounded, FilterListRounded,
 } from '@mui/icons-material';
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip,
@@ -20,25 +20,29 @@ export default function AdminStatistics() {
   const [error, setError] = useState('');
   const [counts, setCounts] = useState({ users: 0, students: 0, teachers: 0, classrooms: 0, subjects: 0 });
   const [classStudentData, setClassStudentData] = useState([]);
+  const [academicYears, setAcademicYears] = useState([]);
+  const [selectedYearId, setSelectedYearId] = useState('');
 
   useEffect(() => {
     (async () => {
       try {
-        const [users, students, teachers, classrooms, subjects] = await Promise.all([
+        const [users, students, teachers, classrooms, subjects, years] = await Promise.all([
           adminService.getAllUsers(),
           adminService.getAllStudents(),
           adminService.getAllTeachers(),
           adminService.getAllClassrooms(),
           adminService.getAllSubjects(),
+          adminService.getAllAcademicYears(),
         ]);
         setCounts({
           users: users.length, students: students.length, teachers: teachers.length,
           classrooms: classrooms.length, subjects: subjects.length,
         });
+        setAcademicYears(years);
 
-        // Bar chart: student count per class
+        // Bar chart: student count per class (tất cả)
         setClassStudentData(classrooms.map(c => ({
-          name: c.classroomName,
+          name: c.classroomName + (c.academicYearName ? ` (${c.academicYearName})` : ''),
           'Số HS': c.studentCount || 0,
           'Sức chứa': c.maxStudents || 0,
         })));
@@ -47,6 +51,21 @@ export default function AdminStatistics() {
       finally { setLoading(false); }
     })();
   }, []);
+
+  // Filter biểu đồ theo năm học
+  const handleYearFilter = async (yearId) => {
+    setSelectedYearId(yearId);
+    try {
+      const classrooms = yearId
+        ? await adminService.getClassroomsByYear(yearId)
+        : await adminService.getAllClassrooms();
+      setClassStudentData(classrooms.map(c => ({
+        name: c.classroomName + (c.academicYearName ? ` (${c.academicYearName})` : ''),
+        'Số HS': c.studentCount || 0,
+        'Sức chứa': c.maxStudents || 0,
+      })));
+    } catch { /* ignore */ }
+  };
 
   if (loading) return (
     <Box sx={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', p: 8, gap: 2 }}>
@@ -98,9 +117,18 @@ export default function AdminStatistics() {
       {/* Bar Chart - Số HS theo lớp */}
       <Card>
         <CardContent>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
-            <ScheduleRounded sx={{ color: '#6C63FF' }} />
-            <Typography variant="h6" sx={{ color: 'text.primary', fontWeight: 600 }}>Số học sinh theo lớp</Typography>
+          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2, flexWrap: 'wrap', gap: 1 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+              <ScheduleRounded sx={{ color: '#6C63FF' }} />
+              <Typography variant="h6" sx={{ color: 'text.primary', fontWeight: 600 }}>Số học sinh theo lớp</Typography>
+            </Box>
+            <FormControl size="small" sx={{ minWidth: 150 }}>
+              <InputLabel>Năm học</InputLabel>
+              <Select value={selectedYearId} onChange={(e) => handleYearFilter(e.target.value)} label="Năm học">
+                <MenuItem value="">Tất cả</MenuItem>
+                {academicYears.map((y) => <MenuItem key={y.id} value={y.id}>{y.name}</MenuItem>)}
+              </Select>
+            </FormControl>
           </Box>
           {classStudentData.length > 0 ? (
             <ResponsiveContainer width="100%" height={320}>

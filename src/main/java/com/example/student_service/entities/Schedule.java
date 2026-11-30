@@ -37,4 +37,8 @@ public class Schedule {
 
     @Column(name = "schedule_type")
     private String scheduleType; // null=normal, 'HOMEROOM'=sinh hoạt, 'CEREMONY'=chào cờ
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "semester_id")
+    private Semester semester;
 }
