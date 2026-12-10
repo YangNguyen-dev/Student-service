@@ -19,9 +19,9 @@ export const ROLE_LABELS = {
 
 // === Màu chủ đạo cho từng vai trò ===
 export const ROLE_COLORS = {
-  [ROLES.ADMIN]: '#FF6584',
-  [ROLES.TEACHER]: '#10B981',
-  [ROLES.STUDENT]: '#6C63FF',
+  [ROLES.ADMIN]: '#8C1D2F',
+  [ROLES.TEACHER]: '#2F6B4F',
+  [ROLES.STUDENT]: '#14284B',
 };
 
 // === Các cột điểm ===
@@ -43,10 +43,10 @@ export const GRADE_LABELS = {
 
 // === Xếp loại học lực ===
 export const CLASSIFICATIONS = {
-  EXCELLENT: { label: 'Giỏi', min: 8.0, color: '#10B981' },
-  GOOD: { label: 'Khá', min: 6.5, color: '#3B82F6' },
-  AVERAGE: { label: 'Trung bình', min: 5.0, color: '#F59E0B' },
-  WEAK: { label: 'Yếu', min: 0, color: '#EF4444' },
+  EXCELLENT: { label: 'Giỏi', min: 8.0, color: '#2F6B4F' },
+  GOOD: { label: 'Khá', min: 6.5, color: '#14284B' },
+  AVERAGE: { label: 'Trung bình', min: 5.0, color: '#8A5A00' },
+  WEAK: { label: 'Yếu', min: 0, color: '#8C1D2F' },
 };
 
 /**
@@ -79,6 +79,10 @@ export const DAY_LABELS = {
   [DAYS.FRIDAY]: 'Thứ 6',
   [DAYS.SATURDAY]: 'Thứ 7',
 };
+
+// === Giới tính (enum Gender ở BE: MALE / FEMALE / OTHER; có nơi trả về số thứ tự 0/1/2) ===
+const GENDER_LABELS = { MALE: 'Nam', FEMALE: 'Nữ', OTHER: 'Khác', 0: 'Nam', 1: 'Nữ', 2: 'Khác' };
+export const genderLabel = (gender) => GENDER_LABELS[gender] ?? '—';
 
 // === Số tiết trong ngày ===
 export const MAX_PERIODS = 10;

@@ -1,29 +1,36 @@
 import { useState, useEffect } from 'react';
 import useDebounce from '../../hooks/useDebounce';
 import { adminService } from '../../services/adminService';
+import { useConfirm } from '../../context/ConfirmContext';
 import {
   Box, Typography, Card, Table, TableBody, TableCell, TableContainer,
-  TableHead, TableRow, IconButton, Chip, CircularProgress, Alert,
-  Dialog, DialogTitle, DialogContent, DialogActions, Button, TextField,
-  InputAdornment, Avatar, Tooltip, TablePagination, Snackbar,
-  useTheme,
+  TableHead, TableRow, IconButton, CircularProgress, Alert,
+  TextField, InputAdornment, Avatar, Tooltip, TablePagination, Snackbar,
 } from '@mui/material';
 import {
-  DeleteRounded, SearchRounded, PeopleRounded, RefreshRounded,
-  PersonRounded, LockResetRounded,
+  DeleteRounded, SearchRounded, RefreshRounded,
+  LockResetRounded, LockRounded, LockOpenRounded,
 } from '@mui/icons-material';
+import { useTokens } from '../../theme/tokens';
+import { PageHeader, EmptyState, Tag } from '../../components/ui';
+
+const ROLE_META = {
+  ADMIN: { label: 'Quản trị', tone: 'primary' },
+  TEACHER: { label: 'Giáo viên', tone: 'primary' },
+  STUDENT: { label: 'Học sinh', tone: 'muted' },
+};
 
 export default function UserManagement() {
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
-  const [deleteDialog, setDeleteDialog] = useState({ open: false, user: null });
-  const [deleting, setDeleting] = useState(false);
   const [snackbar, setSnackbar] = useState('');
   const [page, setPage] = useState(0);
   const [rowsPerPage] = useState(25);
   const debouncedSearch = useDebounce(search);
+  const confirm = useConfirm();
+  const t = useTokens();
 
   useEffect(() => { setPage(0); }, [debouncedSearch]);
 
@@ -33,7 +40,7 @@ export default function UserManagement() {
     try {
       const data = await adminService.getAllUsers();
       setUsers(data);
-    } catch (err) {
+    } catch {
       setError('Không thể tải danh sách users');
     } finally {
       setLoading(false);
@@ -42,18 +49,52 @@ export default function UserManagement() {
 
   useEffect(() => { fetchUsers(); }, []);
 
-  const handleDelete = async () => {
-    if (!deleteDialog.user) return;
-    setDeleting(true);
+  const handleDelete = async (u) => {
+    const ok = await confirm({
+      title: 'Xóa tài khoản vĩnh viễn?',
+      content: `Bạn sắp XÓA hẳn user "${u.fullName || u.username}" cùng toàn bộ dữ liệu liên quan.\nThao tác này KHÔNG thể khôi phục.\nNếu chỉ muốn tạm vô hiệu hóa, hãy dùng chức năng Khóa tài khoản.`,
+      confirmText: 'Xóa vĩnh viễn',
+      severity: 'error',
+    });
+    if (!ok) return;
     try {
-      await adminService.deleteUser(deleteDialog.user.userId);
-      setUsers((prev) => prev.filter((u) => u.userId !== deleteDialog.user.userId));
-      setDeleteDialog({ open: false, user: null });
-    } catch (err) {
-      setError('Xóa user thất bại');
-    } finally {
-      setDeleting(false);
-    }
+      await adminService.deleteUser(u.userId);
+      setUsers((prev) => prev.filter((x) => x.userId !== u.userId));
+      setSnackbar(`Đã xóa ${u.fullName || u.username}`);
+    } catch { setError('Xóa user thất bại'); }
+  };
+
+  const handleBan = async (u) => {
+    const banned = u.isBanned;
+    const ok = await confirm({
+      title: banned ? 'Mở khóa tài khoản?' : 'Khóa tài khoản?',
+      content: banned
+        ? `Mở khóa ${u.fullName || u.username}? Người dùng sẽ có thể đăng nhập trở lại.`
+        : `Khóa ${u.fullName || u.username}? Người dùng sẽ không thể đăng nhập cho đến khi được mở khóa.`,
+      confirmText: banned ? 'Mở khóa' : 'Khóa tài khoản',
+      severity: banned ? 'primary' : 'warning',
+    });
+    if (!ok) return;
+    try {
+      if (banned) await adminService.unbanUser(u.userId);
+      else await adminService.banUser(u.userId);
+      setUsers((prev) => prev.map((x) => x.userId === u.userId ? { ...x, isBanned: !banned } : x));
+      setSnackbar(banned ? 'Đã mở khóa' : 'Đã khóa tài khoản');
+    } catch { setError('Thao tác thất bại'); }
+  };
+
+  const handleResetPassword = async (u) => {
+    const ok = await confirm({
+      title: 'Reset mật khẩu?',
+      content: `Mật khẩu của ${u.fullName || u.username} sẽ được đặt lại thành "123456". Người dùng nên đổi lại ngay sau khi đăng nhập.`,
+      confirmText: 'Reset',
+      severity: 'warning',
+    });
+    if (!ok) return;
+    try {
+      await adminService.resetPassword(u.userId);
+      setSnackbar(`Đã reset mật khẩu của ${u.fullName || u.username}`);
+    } catch { setError('Reset mật khẩu thất bại'); }
   };
 
   const filtered = users.filter(
@@ -63,89 +104,95 @@ export default function UserManagement() {
   );
   const paged = filtered.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage);
 
-  const getRoleColor = (role) => {
-    const colors = { ADMIN: '#FF6584', TEACHER: '#4CAF50', STUDENT: '#6C63FF' };
-    return colors[role] || '#6B7280';
-  };
-
   return (
-    <Box sx={{
-      '@keyframes slideUp': { from: { opacity: 0, transform: 'translateY(20px)' }, to: { opacity: 1, transform: 'none' } },
-      animation: 'slideUp 0.5s ease-out',
-    }}>
-      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 3, flexWrap: 'wrap', gap: 2 }}>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-          <Avatar sx={{ width: 52, height: 52, background: 'linear-gradient(135deg, #FF6584, #FF8FA3)', boxShadow: '0 4px 20px rgba(255,101,132,0.3)' }}>
-            <PeopleRounded sx={{ fontSize: 28 }} />
-          </Avatar>
-          <Box>
-            <Typography variant="h5" sx={{ color: 'text.primary', fontWeight: 800, letterSpacing: '-0.02em' }}>Quản lý Users</Typography>
-            <Typography variant="body2" sx={{ color: 'text.secondary' }}>{users.length} người dùng • Quản lý tài khoản hệ thống</Typography>
-          </Box>
-        </Box>
-        <Box sx={{ display: 'flex', gap: 1 }}>
-          <TextField
-            size="small" placeholder="Tìm kiếm..." value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            InputProps={{ startAdornment: <InputAdornment position="start"><SearchRounded sx={{ color: 'text.secondary' }} /></InputAdornment> }}
-            sx={{ width: 240 }}
-          />
-          <Tooltip title="Làm mới"><IconButton onClick={fetchUsers} sx={{ color: 'text.secondary' }}><RefreshRounded /></IconButton></Tooltip>
-        </Box>
+    <Box>
+      <PageHeader
+        overline="Quản trị · Nhân sự"
+        title="Người dùng"
+        subtitle={`${users.length} tài khoản trong hệ thống — khóa, mở khóa, đặt lại mật khẩu hoặc xóa tài khoản.`}
+      />
+
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2, flexWrap: 'wrap' }}>
+        <TextField
+          size="small" placeholder="Tìm theo họ tên hoặc email" value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          InputProps={{ startAdornment: <InputAdornment position="start"><SearchRounded fontSize="small" sx={{ color: t.faint }} /></InputAdornment> }}
+          sx={{ width: { xs: '100%', sm: 320 } }}
+        />
+        <Tooltip title="Làm mới">
+          <IconButton onClick={fetchUsers} size="small" sx={{ color: t.muted }}><RefreshRounded fontSize="small" /></IconButton>
+        </Tooltip>
+        <Typography variant="body2" sx={{ color: t.faint, ml: 'auto' }}>
+          {filtered.length} kết quả
+        </Typography>
       </Box>
 
-      {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
+      {error && <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError('')}>{error}</Alert>}
 
       <Card>
         {loading ? (
-          <Box sx={{ display: 'flex', justifyContent: 'center', p: 6 }}><CircularProgress sx={{ color: '#6C63FF' }} /></Box>
+          <Box sx={{ display: 'flex', justifyContent: 'center', p: 6 }}><CircularProgress size={28} /></Box>
         ) : (
           <>
           <TableContainer>
             <Table>
               <TableHead>
                 <TableRow>
-                  <TableCell sx={{ color: 'text.secondary', fontWeight: 600 }}>ID</TableCell>
-                  <TableCell sx={{ color: 'text.secondary', fontWeight: 600 }}>Username</TableCell>
-                  <TableCell sx={{ color: 'text.secondary', fontWeight: 600 }}>Email</TableCell>
-                  <TableCell sx={{ color: 'text.secondary', fontWeight: 600 }}>Roles</TableCell>
-                  <TableCell sx={{ color: 'text.secondary', fontWeight: 600 }} align="right">Thao tác</TableCell>
+                  <TableCell>ID</TableCell>
+                  <TableCell>Người dùng</TableCell>
+                  <TableCell>Email</TableCell>
+                  <TableCell>Vai trò</TableCell>
+                  <TableCell>Trạng thái</TableCell>
+                  <TableCell align="right">Thao tác</TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
                 {filtered.length === 0 ? (
-                  <TableRow><TableCell colSpan={5} align="center" sx={{ py: 6, color: 'text.secondary' }}>Không có dữ liệu</TableCell></TableRow>
+                  <TableRow><TableCell colSpan={6} sx={{ p: 0 }}><EmptyState title="Không có dữ liệu" /></TableCell></TableRow>
                 ) : (
                   paged.map((u) => (
-                    <TableRow key={u.userId} hover sx={{ '&:hover': { backgroundColor: 'rgba(0,0,0,0.02)' } }}>
-                      <TableCell sx={{ color: 'text.secondary' }}>{u.userId}</TableCell>
+                    <TableRow key={u.userId} hover sx={{ opacity: u.isBanned ? 0.6 : 1 }}>
+                      <TableCell className="tabular" sx={{ color: t.faint }}>{u.userId}</TableCell>
                       <TableCell>
                         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-                          <Avatar sx={{ width: 32, height: 32, fontSize: 14, backgroundColor: '#6C63FF22', color: '#6C63FF' }}>
+                          <Avatar sx={{ width: 30, height: 30, fontSize: 13, fontWeight: 600, backgroundColor: t.primarySoft, color: t.primary }}>
                             {(u.fullName || u.username)?.charAt(0)?.toUpperCase()}
                           </Avatar>
-                          <Typography sx={{ color: 'text.primary', fontWeight: 500 }}>{u.fullName || u.username}</Typography>
+                          <Typography variant="body2" sx={{ color: t.ink, fontWeight: 500 }}>{u.fullName || u.username}</Typography>
                         </Box>
                       </TableCell>
-                      <TableCell sx={{ color: 'text.secondary' }}>{u.email}</TableCell>
+                      <TableCell sx={{ color: t.muted }}>{u.email}</TableCell>
                       <TableCell>
-                        {u.roles?.map((r) => (
-                          <Chip key={r} label={r} size="small" sx={{ mr: 0.5, fontSize: '0.7rem', backgroundColor: `${getRoleColor(r)}18`, color: getRoleColor(r), border: `1px solid ${getRoleColor(r)}33` }} />
-                        ))}
+                        <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap' }}>
+                          {u.roles?.map((r) => (
+                            <Tag key={r} tone={ROLE_META[r]?.tone || 'muted'}>{ROLE_META[r]?.label || r}</Tag>
+                          ))}
+                        </Box>
                       </TableCell>
-                      <TableCell align="right">
+                      <TableCell>
+                        <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap' }}>
+                          {u.isBanned && <Tag tone="error">Đã khóa</Tag>}
+                          {u.status === 'PENDING' && <Tag tone="warning">Chờ duyệt</Tag>}
+                          {u.status === 'REJECTED' && <Tag tone="error">Bị từ chối</Tag>}
+                          {!u.isBanned && u.status === 'APPROVED' && <Tag tone="success">Hoạt động</Tag>}
+                        </Box>
+                      </TableCell>
+                      <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
                         <Tooltip title="Reset mật khẩu về 123456">
-                          <IconButton size="small" onClick={async () => {
-                            try {
-                              await adminService.resetPassword(u.userId);
-                              setSnackbar(`Đã reset mật khẩu của ${u.fullName || u.username} về 123456`);
-                            } catch { setError('Reset mật khẩu thất bại'); }
-                          }} sx={{ color: 'text.secondary', '&:hover': { color: '#FF9800', backgroundColor: 'rgba(255,152,0,0.08)' } }}>
+                          <IconButton size="small" onClick={() => handleResetPassword(u)}
+                            sx={{ color: t.muted, '&:hover': { color: t.warning } }}>
                             <LockResetRounded fontSize="small" />
                           </IconButton>
                         </Tooltip>
-                        <Tooltip title="Xóa">
-                          <IconButton size="small" onClick={() => setDeleteDialog({ open: true, user: u })} sx={{ color: 'text.secondary', '&:hover': { color: '#FF5252', backgroundColor: 'rgba(255,82,82,0.08)' } }}>
+                        <Tooltip title={u.isBanned ? 'Mở khóa tài khoản' : 'Khóa tài khoản'}>
+                          <IconButton size="small" onClick={() => handleBan(u)}
+                            sx={{ color: u.isBanned ? t.success : t.muted, '&:hover': { color: u.isBanned ? t.success : t.error } }}>
+                            {u.isBanned ? <LockOpenRounded fontSize="small" /> : <LockRounded fontSize="small" />}
+                          </IconButton>
+                        </Tooltip>
+                        <Tooltip title="Xóa vĩnh viễn">
+                          <IconButton size="small" onClick={() => handleDelete(u)}
+                            sx={{ color: t.muted, '&:hover': { color: t.error } }}>
                             <DeleteRounded fontSize="small" />
                           </IconButton>
                         </Tooltip>
@@ -160,31 +207,13 @@ export default function UserManagement() {
             component="div" count={filtered.length} page={page}
             onPageChange={(e, p) => { setPage(p); document.getElementById('main-scroll-container')?.scrollTo({ top: 0, behavior: 'smooth' }); }} rowsPerPage={rowsPerPage}
             rowsPerPageOptions={[25]} labelDisplayedRows={({ from, to, count }) => `${from}-${to} / ${count}`}
-            sx={{ color: 'text.secondary', borderTop: '1px solid rgba(0,0,0,0.06)' }}
           />
           </>
         )}
       </Card>
-
-      {/* Delete Dialog */}
-      <Dialog open={deleteDialog.open} onClose={() => setDeleteDialog({ open: false, user: null })}>
-        <DialogTitle sx={{ color: 'text.primary' }}>Xác nhận xóa</DialogTitle>
-        <DialogContent>
-          <Typography sx={{ color: 'text.secondary' }}>
-            Bạn có chắc chắn muốn xóa user <strong style={{ color: 'text.primary' }}>{deleteDialog.user?.fullName || deleteDialog.user?.username}</strong>?
-          </Typography>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setDeleteDialog({ open: false, user: null })} sx={{ color: 'text.secondary' }}>Hủy</Button>
-          <Button onClick={handleDelete} variant="contained" color="error" disabled={deleting}>
-            {deleting ? <CircularProgress size={20} /> : 'Xóa'}
-          </Button>
-        </DialogActions>
-      </Dialog>
 
       <Snackbar open={!!snackbar} autoHideDuration={3000} onClose={() => setSnackbar('')}
         message={snackbar} anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }} />
     </Box>
   );
 }
-

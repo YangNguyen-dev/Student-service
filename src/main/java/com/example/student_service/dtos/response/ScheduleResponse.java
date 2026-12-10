@@ -19,4 +19,6 @@ public class ScheduleResponse {
     Long teacherId;
     Long classId;
     String scheduleType;
+    Long semesterId;
+    String semesterName;
 }

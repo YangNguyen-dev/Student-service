@@ -11,6 +11,7 @@ import com.example.student_service.exception.ApiException;
 import com.example.student_service.exception.ErrorCode;
 import com.example.student_service.mapper.UserMapper;
 import com.example.student_service.repositories.*;
+import com.example.student_service.services.notification.NotificationServiceImp;
 import com.nimbusds.jose.*;
 import com.nimbusds.jose.crypto.MACSigner;
 import com.nimbusds.jose.crypto.MACVerifier;
@@ -21,6 +22,7 @@ import lombok.experimental.FieldDefaults;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -47,64 +49,58 @@ public class AuthenticationService implements AuthenticationServiceImp {
     PasswordEncoder passwordEncoder;
     StudentRepository studentRepository;
     TeacherRepository teacherRepository;
+    NotificationServiceImp notificationService;
+    NotificationRepository notificationRepository;
 
     /**
-     * Đăng ký tài khoản mới.
-     * Tự động tạo bản ghi Student/Teacher tương ứng với vai trò.
+     * Đăng ký tài khoản mới (Học sinh hoặc Giáo viên).
+     * Tạo user với status=PENDING. Không cấp token, không tạo Student/Teacher
+     * cho đến khi admin duyệt.
+     * Username/email thuộc một đăng ký đã bị TỪ CHỐI được phép dùng lại: hồ sơ cũ bị xóa
+     * và thay bằng đăng ký mới.
      */
+    @Transactional
     public AuthResponse register(RegisterRequest request) {
-        // Kiểm tra username đã tồn tại chưa
-        if (repo.existsByUsername(request.getUsername()))
+        User sameUsername = repo.findByUsername(request.getUsername()).orElse(null);
+        if (sameUsername != null && !isRejected(sameUsername))
             throw new ApiException(ErrorCode.USER_EXISTS);
+        User sameEmail = request.getEmail() != null
+                ? repo.findByEmail(request.getEmail()).orElse(null) : null;
+        if (sameEmail != null && !isRejected(sameEmail))
+            throw new ApiException(ErrorCode.EMAIL_EXISTS);
 
-        User user = mapper.toUser(request);
-        user.setPasswordHash(passwordEncoder.encode(request.getPassword()));
-
-        // Xác định vai trò từ request, mặc định là STUDENT
-        Roles roleName = Roles.STUDENT;
+        // Đăng ký công khai chỉ cho phép STUDENT hoặc TEACHER (ADMIN không bao giờ).
+        Roles requested = Roles.STUDENT;
         if (request.getRole() != null && !request.getRole().isBlank()) {
             try {
-                roleName = Roles.valueOf(request.getRole().toUpperCase());
+                requested = Roles.valueOf(request.getRole().toUpperCase());
             } catch (IllegalArgumentException e) {
                 throw new ApiException(ErrorCode.INVALID_ROLE);
             }
         }
-        final Roles finalRoleName = roleName;
+        if (requested != Roles.STUDENT && requested != Roles.TEACHER) {
+            throw new ApiException(ErrorCode.INVALID_ROLE);
+        }
 
-        // Tìm hoặc tạo mới Role trong DB
-        Role assignedRole = roleRepository.findByName(finalRoleName)
-                .orElseGet(() -> roleRepository.save(
-                        Role.builder().name(finalRoleName).build()
-                ));
+        // Giải phóng username/email của đăng ký bị từ chối trước đó
+        if (sameUsername != null) removeRejectedRegistration(sameUsername);
+        if (sameEmail != null && sameEmail != sameUsername) removeRejectedRegistration(sameEmail);
 
-        UserRole userRole = UserRole.builder().user(user).role(assignedRole).build();
-        user.setUserRoles(new ArrayList<>(List.of(userRole)));
+        User user = mapper.toUser(request);
+        user.setPasswordHash(passwordEncoder.encode(request.getPassword()));
+        user.setStatus("PENDING");
+        user.setRequestedRole(requested.name());
+        user.setIsBanned(false);
+        // Chưa gán role, chưa tạo Student/Teacher — admin sẽ làm khi duyệt
+        user.setUserRoles(new ArrayList<>());
 
         User savedUser = repo.save(user);
 
-        // Tự động tạo bản ghi Student hoặc Teacher
-        if (finalRoleName == Roles.STUDENT) {
-            studentRepository.save(Student.builder()
-                    .user(savedUser)
-                    .studentCode("STU" + savedUser.getUserId())
-                    .build());
-        } else if (finalRoleName == Roles.TEACHER) {
-            teacherRepository.save(Teacher.builder()
-                    .user(savedUser)
-                    .teacherCode("TCH" + savedUser.getUserId())
-                    .build());
-        }
-
-        // Tạo cặp token (access + refresh)
-        String token = generateToken(savedUser);
-        String refreshTk = generateRefreshToken(savedUser);
-
+        // Không cấp token khi đang chờ duyệt — client cần hiển thị thông báo
         return AuthResponse.builder()
-                .token(token)
-                .refreshToken(refreshTk)
                 .username(savedUser.getUsername())
                 .fullName(savedUser.getFullName())
-                .role(finalRoleName.name())
+                .role("PENDING")
                 .build();
     }
 
@@ -137,6 +133,9 @@ public class AuthenticationService implements AuthenticationServiceImp {
         // Xác thực mật khẩu
         if (!passwordEncoder.matches(request.getPassword(), user.getPasswordHash()))
             throw new ApiException(ErrorCode.INVALID_PASSWORD);
+
+        // Chặn tài khoản bị khóa / chưa được duyệt
+        assertCanSignIn(user);
 
         // Tạo cặp token
         String token = generateToken(user);
@@ -250,6 +249,9 @@ public class AuthenticationService implements AuthenticationServiceImp {
             User user = repo.findById(userId)
                     .orElseThrow(() -> new ApiException(ErrorCode.USER_NOT_FOUND));
 
+            // Tài khoản bị khóa sau khi đăng nhập không được cấp token mới
+            assertCanSignIn(user);
+
             String role = user.getUserRoles().stream()
                     .findFirst()
                     .map(ur -> ur.getRole().getName().name())
@@ -270,6 +272,36 @@ public class AuthenticationService implements AuthenticationServiceImp {
             log.error("Lỗi khi làm mới token", e);
             throw new ApiException(ErrorCode.INVALID_PASSWORD);
         }
+    }
+
+    /**
+     * Kiểm tra tài khoản được phép đăng nhập / làm mới token:
+     * không bị khóa và đã được duyệt. Đăng ký bị từ chối trả kèm lý do.
+     */
+    private void assertCanSignIn(User user) {
+        if (Boolean.TRUE.equals(user.getIsBanned())) {
+            throw new ApiException(ErrorCode.ACCOUNT_BANNED);
+        }
+        if (user.isApproved()) return;
+        if (isRejected(user)) {
+            String reason = user.getRejectionReason();
+            String detail = reason != null && !reason.isBlank()
+                    ? "Đăng ký của bạn đã bị từ chối. Lý do: " + reason.trim() + ". Bạn có thể đăng ký lại với thông tin đã sửa."
+                    : "Đăng ký của bạn đã bị từ chối. Bạn có thể đăng ký lại với thông tin đã sửa.";
+            throw new ApiException(ErrorCode.ACCOUNT_REJECTED, detail);
+        }
+        throw new ApiException(ErrorCode.ACCOUNT_PENDING);
+    }
+
+    private static boolean isRejected(User user) {
+        return "REJECTED".equals(user.getStatus());
+    }
+
+    /** Xóa hồ sơ đăng ký bị từ chối (chưa có Student/Teacher) cùng thông báo của nó. */
+    private void removeRejectedRegistration(User rejected) {
+        notificationRepository.deleteAllForUser(rejected.getUserId());
+        repo.delete(rejected);
+        repo.flush();
     }
 
     /**

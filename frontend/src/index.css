@@ -1,4 +1,8 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,500;8..60,600;8..60,700&display=swap&subset=vietnamese');
+
+/* =====================================================
+   Phong cách "tối giản học thuật" — xem src/theme/tokens.js
+   ===================================================== */
 
 *,
 *::before,
@@ -12,262 +16,75 @@ html {
   font-size: 16px;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  scroll-behavior: smooth;
 }
 
 body {
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  background-color: #F0F2F5;
-  color: #1A1A2E;
+  font-family: 'Be Vietnam Pro', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  background-color: #F6F6F3;
+  color: #1B2430;
   min-height: 100vh;
   overflow-x: hidden;
-  transition: background-color 0.4s ease, color 0.4s ease;
 }
 
 body[data-theme='dark'] {
-  background-color: #0F1117;
-  color: #E8EAED;
+  background-color: #12161C;
+  color: #E6E8EB;
 }
 
 #root {
   min-height: 100vh;
 }
 
-/* ===== Smooth Theme Transitions ===== */
-*, *::before, *::after {
-  transition-property: background-color, border-color, box-shadow;
-  transition-duration: 0s;
+/* Chữ số thẳng hàng trong bảng điểm, thống kê */
+td, th, .tabular {
+  font-variant-numeric: tabular-nums;
 }
 
+/* Đổi chế độ sáng/tối: chuyển màu ngắn gọn */
 body.theme-transitioning *,
 body.theme-transitioning *::before,
 body.theme-transitioning *::after {
-  transition-duration: 0.4s !important;
-  transition-timing-function: ease !important;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease !important;
 }
 
-/* ===== Premium Scrollbar ===== */
-::-webkit-scrollbar {
-  width: 5px;
-}
-
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-::-webkit-scrollbar-thumb {
-  background: linear-gradient(180deg, rgba(108, 99, 255, 0.35), rgba(255, 101, 132, 0.25));
-  border-radius: 10px;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: linear-gradient(180deg, rgba(108, 99, 255, 0.55), rgba(255, 101, 132, 0.45));
-}
-
-body[data-theme='dark'] ::-webkit-scrollbar-thumb {
-  background: linear-gradient(180deg, rgba(139, 131, 255, 0.45), rgba(255, 143, 163, 0.35));
-}
+/* Scrollbar mảnh, trung tính */
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #C9CED6; border-radius: 4px; border: 2px solid transparent; background-clip: content-box; }
+::-webkit-scrollbar-thumb:hover { background: #A9B0BA; border: 2px solid transparent; background-clip: content-box; }
+body[data-theme='dark'] ::-webkit-scrollbar-thumb { background: #3A424F; border: 2px solid transparent; background-clip: content-box; }
 
 ::selection {
-  background: rgba(108, 99, 255, 0.35);
-  color: #fff;
+  background: rgba(20, 40, 75, 0.18);
 }
 
-/* ===== Core Animations ===== */
-@keyframes gradient-shift {
-  0% { background-position: 0% 50%; }
-  50% { background-position: 100% 50%; }
-  100% { background-position: 0% 50%; }
-}
-
-@keyframes float-gentle {
-  0%, 100% { transform: translateY(0px); }
-  50% { transform: translateY(-8px); }
-}
-
-@keyframes fade-in-up {
-  from { opacity: 0; transform: translateY(20px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-@keyframes scale-in {
-  from { opacity: 0; transform: scale(0.92); }
-  to { opacity: 1; transform: scale(1); }
-}
-
-@keyframes slide-in-right {
-  from { opacity: 0; transform: translateX(-15px); }
-  to { opacity: 1; transform: translateX(0); }
-}
-
-@keyframes bounce-in {
-  0% { opacity: 0; transform: scale(0.3); }
-  50% { opacity: 1; transform: scale(1.05); }
-  70% { transform: scale(0.95); }
-  100% { transform: scale(1); }
-}
-
-/* ===== Premium Effects ===== */
-@keyframes shimmer {
-  0% { background-position: -200% 0; }
-  100% { background-position: 200% 0; }
-}
-
-@keyframes pulse-glow {
-  0%, 100% { box-shadow: 0 0 20px rgba(108, 99, 255, 0.15); }
-  50% { box-shadow: 0 0 40px rgba(108, 99, 255, 0.3); }
-}
-
-@keyframes glow-pulse {
-  0%, 100% { filter: brightness(1); }
-  50% { filter: brightness(1.15); }
-}
-
-@keyframes spin-slow {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
-}
-
-@keyframes border-dance {
-  0%, 100% { border-radius: 60% 40% 30% 70% / 60% 30% 70% 40%; }
-  50% { border-radius: 30% 60% 70% 40% / 50% 60% 30% 60%; }
-}
-
-@keyframes wiggle {
-  0%, 100% { transform: rotate(0deg); }
-  25% { transform: rotate(4deg); }
-  50% { transform: rotate(-4deg); }
-  75% { transform: rotate(2deg); }
-}
-
-@keyframes typewriter-blink {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0; }
-}
-
-/* ===== Card Shine Effect ===== */
-.card-shine {
-  position: relative;
-  overflow: hidden;
-}
-
-.card-shine::after {
-  content: '';
-  position: absolute;
-  top: -50%;
-  left: -50%;
-  width: 200%;
-  height: 200%;
-  background: linear-gradient(
-    to right,
-    transparent 0%,
-    rgba(255, 255, 255, 0.03) 40%,
-    rgba(255, 255, 255, 0.08) 50%,
-    rgba(255, 255, 255, 0.03) 60%,
-    transparent 100%
-  );
-  transform: rotate(30deg);
-  animation: card-shine-move 6s ease-in-out infinite;
-  pointer-events: none;
-}
-
-@keyframes card-shine-move {
-  0% { transform: rotate(30deg) translateX(-100%); }
-  50% { transform: rotate(30deg) translateX(100%); }
-  100% { transform: rotate(30deg) translateX(-100%); }
-}
-
-/* ===== Gradient Border Effect ===== */
-.gradient-border {
-  position: relative;
-}
-
-.gradient-border::before {
-  content: '';
-  position: absolute;
-  inset: -2px;
-  border-radius: inherit;
-  background: linear-gradient(135deg, #6C63FF, #FF6584, #06B6D4, #6C63FF);
-  background-size: 300% 300%;
-  animation: gradient-shift 4s ease infinite;
-  z-index: -1;
-  opacity: 0.5;
-  filter: blur(4px);
-}
-
-/* ===== Focus States ===== */
 *:focus-visible {
-  outline: 2px solid rgba(108, 99, 255, 0.5);
+  outline: 2px solid #14284B;
   outline-offset: 2px;
-  border-radius: 4px;
 }
 
-/* ===== Page Transitions ===== */
+body[data-theme='dark'] *:focus-visible {
+  outline-color: #9DB4DA;
+}
+
+/* Hiệu ứng duy nhất được dùng: xuất hiện nhẹ khi vào trang */
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
 .page-enter {
-  animation: fade-in-up 0.4s ease-out;
+  animation: fade-in 0.18s ease-out;
 }
 
-/* ===== Aurora Background Effect ===== */
-@keyframes aurora-move {
-  0% { transform: rotate(0deg) scale(1); }
-  25% { transform: rotate(3deg) scale(1.05); }
-  50% { transform: rotate(-2deg) scale(1.1); }
-  75% { transform: rotate(1deg) scale(1.03); }
-  100% { transform: rotate(0deg) scale(1); }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+  }
 }
 
-@keyframes aurora-color {
-  0%, 100% { opacity: 0.3; }
-  33% { opacity: 0.5; }
-  66% { opacity: 0.2; }
-}
-
-/* ===== Border Beam Effect ===== */
-@keyframes border-beam {
-  0% { offset-distance: 0%; }
-  100% { offset-distance: 100%; }
-}
-
-/* ===== Orbit Animation ===== */
-@keyframes orbit {
-  from { transform: rotate(0deg) translateX(140px) rotate(0deg); }
-  to { transform: rotate(360deg) translateX(140px) rotate(-360deg); }
-}
-
-@keyframes orbit-reverse {
-  from { transform: rotate(360deg) translateX(100px) rotate(-360deg); }
-  to { transform: rotate(0deg) translateX(100px) rotate(0deg); }
-}
-
-/* ===== Marquee/Ticker ===== */
-@keyframes marquee {
-  0% { transform: translateX(0); }
-  100% { transform: translateX(-50%); }
-}
-
-/* ===== Morph Blob ===== */
-@keyframes morph-blob {
-  0%, 100% { border-radius: 60% 40% 30% 70% / 60% 30% 70% 40%; }
-  25% { border-radius: 30% 60% 70% 40% / 50% 60% 30% 60%; }
-  50% { border-radius: 50% 60% 30% 60% / 30% 50% 70% 60%; }
-  75% { border-radius: 60% 30% 60% 40% / 70% 40% 50% 60%; }
-}
-
-/* ===== Spotlight Effect ===== */
-@keyframes spotlight {
-  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.8); }
-  50% { opacity: 1; }
-  100% { opacity: 0; transform: translate(-50%, -50%) scale(2); }
-}
-
-/* ===== Ripple Animation ===== */
-@keyframes ripple {
-  0% { transform: scale(0.8); opacity: 0.5; }
-  100% { transform: scale(2.5); opacity: 0; }
-}
-
-/* ===== Text Shine ===== */
-@keyframes text-shine {
-  0% { background-position: -200% center; }
-  100% { background-position: 200% center; }
+@media print {
+  header, nav, .no-print { display: none !important; }
+  body { background: #fff !important; }
 }

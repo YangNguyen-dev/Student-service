@@ -35,33 +35,70 @@ export const teacherService = {
     return res.data;
   },
 
-  /** Lấy điểm đã nhập cho lớp */
-  async getGradesByClass(classId) {
-    const res = await api.get(`/teacher/class/${classId}/grades`);
+  /** Lấy điểm đã nhập cho lớp (theo học kỳ) */
+  async getGradesByClass(classId, semesterId) {
+    const params = semesterId ? { semesterId } : {};
+    const res = await api.get(`/teacher/class/${classId}/grades`, { params });
     return res.data;
   },
 
-  /** Lấy lịch dạy */
-  async getMySchedule() {
-    const res = await api.get('/teacher/schedule');
+  /** Lấy lịch dạy (theo học kỳ) */
+  async getMySchedule(semesterId) {
+    const params = semesterId ? { semesterId } : {};
+    const res = await api.get('/teacher/schedule', { params });
     return res.data;
   },
 
-  /** Nhập/cập nhật điểm hàng loạt cho lớp */
-  async inputGrades(classId, grades) {
-    const res = await api.post(`/teacher/grades?classId=${classId}`, grades);
+  /** Nhập/cập nhật điểm hàng loạt cho lớp (theo học kỳ) */
+  async inputGrades(classId, grades, semesterId) {
+    const params = { classId };
+    if (semesterId) params.semesterId = semesterId;
+    const res = await api.post('/teacher/grades', grades, { params });
     return res.data;
   },
 
-  /** Lấy tất cả điểm HS trong lớp chủ nhiệm */
-  async getHomeroomGrades() {
-    const res = await api.get('/teacher/homeroom/grades');
+  /** Lấy tất cả điểm HS trong lớp chủ nhiệm (theo học kỳ) */
+  async getHomeroomGrades(semesterId) {
+    const params = semesterId ? { semesterId } : {};
+    const res = await api.get('/teacher/homeroom/grades', { params });
     return res.data;
   },
 
   /** Đổi mật khẩu */
   async changePassword(data) {
     const res = await api.put('/change-password', data);
+    return res.data;
+  },
+
+  /** Lấy danh sách học kỳ (cho filter) */
+  async getSemesters() {
+    const res = await api.get('/teacher/semesters');
+    return res.data;
+  },
+
+  /** Xem hồ sơ chi tiết một HS (phải dạy/chủ nhiệm lớp đó) */
+  async getStudentProfile(studentId) {
+    const res = await api.get(`/teacher/students/${studentId}`);
+    return res.data;
+  },
+
+  /** Xem điểm của một HS theo kỳ */
+  async getStudentGrades(studentId, semesterId) {
+    const params = semesterId ? { semesterId } : {};
+    const res = await api.get(`/teacher/students/${studentId}/grades`, { params });
+    return res.data;
+  },
+
+  // ===== Hạnh kiểm =====
+
+  async setConduct(data) {
+    const res = await api.post('/conducts/teacher', data);
+    return res.data;
+  },
+
+  async listHomeroomConduct(semesterId) {
+    const params = semesterId ? { semesterId } : {};
+    const res = await api.get('/conducts/teacher/homeroom', { params });
     return res.data;
   },
 };

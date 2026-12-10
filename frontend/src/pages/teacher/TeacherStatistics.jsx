@@ -1,18 +1,33 @@
 import { useState, useEffect } from 'react';
 import { teacherService } from '../../services/teacherService';
 import {
-  Box, Typography, Card, CardContent, Grid, Avatar, CircularProgress, Alert,
-  useTheme, Divider, Chip,
+  Box, Typography, Grid, CircularProgress, Alert, TextField, MenuItem,
 } from '@mui/material';
 import {
-  TrendingUpRounded, SchoolRounded, ClassRounded, GradeRounded,
-  HomeRounded, EmojiEventsRounded, ThumbUpRounded, HelpOutlineRounded,
-  SentimentDissatisfiedRounded,
-} from '@mui/icons-material';
-import {
   PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip,
-  ResponsiveContainer, Legend,
+  ResponsiveContainer, Legend, ReferenceLine,
 } from 'recharts';
+import { useTokens } from '../../theme/tokens';
+import { PageHeader, Section, Stat, EmptyState } from '../../components/ui';
+
+/** Tiêu đề phần (cấp dưới PageHeader): serif + kẻ dòng mảnh. */
+function PartHeading({ title, subtitle }) {
+  const t = useTokens();
+  return (
+    <Box sx={{ mb: 2, pb: 1, borderBottom: `1px solid ${t.border}` }}>
+      <Typography variant="h5" component="h2" sx={{ color: t.ink, fontSize: '1.3rem' }}>{title}</Typography>
+      {subtitle && <Typography variant="body2" sx={{ color: t.muted, mt: 0.25 }}>{subtitle}</Typography>}
+    </Box>
+  );
+}
+
+function ChartEmpty({ height, text = 'Chưa có dữ liệu' }) {
+  return (
+    <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height }}>
+      <EmptyState title={text} sx={{ py: 0 }} />
+    </Box>
+  );
+}
 
 function getRank(avg) {
   if (avg >= 8) return 'Giỏi';
@@ -28,13 +43,17 @@ function computeStudentAverage(grades) {
   return validGrades.reduce((sum, g) => sum + g.averageScore, 0) / validGrades.length;
 }
 
-const RANK_COLORS = { 'Giỏi': '#4CAF50', 'Khá': '#2196F3', 'Trung bình': '#FF9800', 'Yếu': '#FF5252' };
+/** Màu xếp loại = khóa token, cùng ngưỡng với gradeColor (Giỏi xanh lục, Khá navy, TB vàng đất, Yếu đỏ mực). */
+const RANK_TONES = { 'Giỏi': 'success', 'Khá': 'primary', 'Trung bình': 'warning', 'Yếu': 'accent' };
+const RANK_COLORS = RANK_TONES; // trường `color` trong dữ liệu biểu đồ tròn giữ khóa token
+const gradeTone = (avg) => RANK_TONES[getRank(avg)];
 
 export default function TeacherStatistics() {
-  const theme = useTheme();
-  const isDark = theme.palette.mode === 'dark';
+  const t = useTokens();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [semesters, setSemesters] = useState([]);
+  const [selectedSemester, setSelectedSemester] = useState('');
 
   // Homeroom stats
   const [homeroomRankData, setHomeroomRankData] = useState([]);
@@ -42,6 +61,7 @@ export default function TeacherStatistics() {
   const [homeroomRankCount, setHomeroomRankCount] = useState({ 'Giỏi': 0, 'Khá': 0, 'Trung bình': 0, 'Yếu': 0, 'Chưa xét': 0 });
   const [homeroomTotal, setHomeroomTotal] = useState(0);
   const [hasHomeroom, setHasHomeroom] = useState(true);
+  const [homeroomClassData, setHomeroomClassData] = useState(null);
 
   // Teaching stats
   const [teachingClassAvg, setTeachingClassAvg] = useState([]);
@@ -51,231 +71,254 @@ export default function TeacherStatistics() {
   const [teachingOverallAvg, setTeachingOverallAvg] = useState(null);
   const [teachingBestClass, setTeachingBestClass] = useState('—');
 
+  const loadStats = async (semId) => {
+    try {
+      // === HOMEROOM SECTION ===
+      try {
+        const [profile, classrooms] = await Promise.all([
+          teacherService.getProfile(),
+          teacherService.getMyClassrooms(),
+        ]);
+        const teacherName = profile.fullName || profile.username;
+        const homeroomClass = classrooms.find(c => c.homeroomTeacher === teacherName);
+
+        if (!homeroomClass) {
+          setHasHomeroom(false);
+        } else {
+          setHomeroomClassData(homeroomClass);
+          const [students, grades] = await Promise.all([
+            teacherService.getStudentsByClass(homeroomClass.classId),
+            teacherService.getHomeroomGrades(semId || undefined),
+          ]);
+
+          setHomeroomTotal(students.length);
+
+          const studentGrades = {};
+          const subjectMap = {};
+
+          grades.forEach(g => {
+            if (!studentGrades[g.studentId]) studentGrades[g.studentId] = [];
+            studentGrades[g.studentId].push(g);
+
+            if (g.averageScore != null) {
+              const subject = g.subjectName || 'Không rõ';
+              if (!subjectMap[subject]) subjectMap[subject] = { total: 0, count: 0 };
+              subjectMap[subject].total += g.averageScore;
+              subjectMap[subject].count++;
+            }
+          });
+
+          const rankCount = { 'Giỏi': 0, 'Khá': 0, 'Trung bình': 0, 'Yếu': 0 };
+          let ranked = 0;
+          Object.values(studentGrades).forEach(sGrades => {
+            const avg = computeStudentAverage(sGrades);
+            if (avg != null) { rankCount[getRank(avg)]++; ranked++; }
+          });
+          const chuaXet = students.length - ranked;
+          setHomeroomRankCount({ ...rankCount, 'Chưa xét': chuaXet });
+
+          setHomeroomRankData(
+            Object.entries(rankCount)
+              .filter(([, v]) => v > 0)
+              .map(([name, value]) => ({ name, value, color: RANK_COLORS[name] }))
+          );
+
+          setHomeroomSubjectAvg(
+            Object.entries(subjectMap).map(([name, { total, count }]) => ({
+              name,
+              'Điểm trung bình': Math.round((total / count) * 100) / 100,
+            }))
+          );
+        }
+      } catch {
+        setHasHomeroom(false);
+      }
+
+      // === TEACHING SECTION ===
+      try {
+        const classrooms = await teacherService.getMyClassrooms();
+        const classAvgs = [];
+        const rankByClass = [];
+        let allScores = [];
+        let passCount = 0;
+        let totalGraded = 0;
+
+        for (const cls of classrooms) {
+          try {
+            const grades = await teacherService.getGradesByClass(cls.classId, semId || undefined);
+            const validGrades = grades.filter(g => g.averageScore != null);
+            totalGraded += validGrades.length;
+            passCount += validGrades.filter(g => g.averageScore >= 5).length;
+
+            let avg = 0;
+            if (validGrades.length > 0) {
+              avg = validGrades.reduce((sum, g) => sum + g.averageScore, 0) / validGrades.length;
+              allScores.push(...validGrades.map(g => g.averageScore));
+            }
+            classAvgs.push({
+              name: cls.classroomName,
+              'Điểm trung bình': Math.round(avg * 100) / 100,
+              'Số HS': validGrades.length,
+            });
+
+            const rc = { 'Giỏi': 0, 'Khá': 0, 'Trung bình': 0, 'Yếu': 0 };
+            validGrades.forEach(g => {
+              const r = getRank(g.averageScore);
+              if (r === 'Trung bình') rc['Trung bình']++;
+              else rc[r]++;
+            });
+            rankByClass.push({ name: cls.classroomName, ...rc });
+          } catch { /* bỏ qua lớp lỗi */ }
+        }
+
+        setTeachingTotal(classrooms.length);
+        setTeachingClassAvg(classAvgs);
+        setTeachingRankByClass(rankByClass);
+        if (totalGraded > 0) setTeachingPassRate(Math.round((passCount / totalGraded) * 100));
+
+        if (allScores.length > 0) {
+          const overall = allScores.reduce((a, b) => a + b, 0) / allScores.length;
+          setTeachingOverallAvg(Math.round(overall * 100) / 100);
+        }
+
+        if (classAvgs.length > 0) {
+          const best = classAvgs.reduce((a, b) => (a['Điểm trung bình'] >= b['Điểm trung bình'] ? a : b));
+          if (best['Điểm trung bình'] > 0) setTeachingBestClass(`${best.name} (${best['Điểm trung bình']})`);
+        }
+      } catch { /* ignore */ }
+
+    } catch { setError('Không thể tải dữ liệu thống kê'); }
+  };
+
   useEffect(() => {
     (async () => {
       try {
-        // === HOMEROOM SECTION ===
-        try {
-          // Find homeroom class
-          const [profile, classrooms] = await Promise.all([
-            teacherService.getProfile(),
-            teacherService.getMyClassrooms(),
-          ]);
-          const teacherName = profile.fullName || profile.username;
-          const homeroomClass = classrooms.find(c => c.homeroomTeacher === teacherName);
-
-          if (!homeroomClass) {
-            setHasHomeroom(false);
-          } else {
-            // Get real student list (sĩ số) and grades
-            const [students, grades] = await Promise.all([
-              teacherService.getStudentsByClass(homeroomClass.classId),
-              teacherService.getHomeroomGrades(),
-            ]);
-
-            setHomeroomTotal(students.length); // Real class size
-
-            // Group grades by student
-            const studentGrades = {};
-            const subjectMap = {};
-
-            grades.forEach(g => {
-              if (!studentGrades[g.studentId]) studentGrades[g.studentId] = [];
-              studentGrades[g.studentId].push(g);
-
-              if (g.averageScore != null) {
-                const subject = g.subjectName || 'Không rõ';
-                if (!subjectMap[subject]) subjectMap[subject] = { total: 0, count: 0 };
-                subjectMap[subject].total += g.averageScore;
-                subjectMap[subject].count++;
-              }
-            });
-
-            // Rank each student, track who has no grades at all
-            const rankCount = { 'Giỏi': 0, 'Khá': 0, 'Trung bình': 0, 'Yếu': 0 };
-            let ranked = 0;
-            Object.values(studentGrades).forEach(sGrades => {
-              const avg = computeStudentAverage(sGrades);
-              if (avg != null) { rankCount[getRank(avg)]++; ranked++; }
-            });
-            // "Chưa xét" = students in class but without any ranked grade
-            const chuaXet = students.length - ranked;
-            setHomeroomRankCount({ ...rankCount, 'Chưa xét': chuaXet });
-
-            setHomeroomRankData(
-              Object.entries(rankCount)
-                .filter(([, v]) => v > 0)
-                .map(([name, value]) => ({ name, value, color: RANK_COLORS[name] }))
-            );
-
-            setHomeroomSubjectAvg(
-              Object.entries(subjectMap).map(([name, { total, count }]) => ({
-                name,
-                'Điểm trung bình': Math.round((total / count) * 100) / 100,
-              }))
-            );
-          }
-        } catch {
-          setHasHomeroom(false);
-        }
-
-        // === TEACHING SECTION (CHI TIẾT) ===
-        try {
-          const classrooms = await teacherService.getMyClassrooms();
-          const classAvgs = [];
-          const rankByClass = [];
-          let allScores = [];
-          let passCount = 0;
-          let totalGraded = 0;
-
-          for (const cls of classrooms) {
-            try {
-              const grades = await teacherService.getGradesByClass(cls.classId);
-              const validGrades = grades.filter(g => g.averageScore != null);
-              totalGraded += validGrades.length;
-              passCount += validGrades.filter(g => g.averageScore >= 5).length;
-
-              // Tính Điểm trung bình lớp
-              let avg = 0;
-              if (validGrades.length > 0) {
-                avg = validGrades.reduce((sum, g) => sum + g.averageScore, 0) / validGrades.length;
-                allScores.push(...validGrades.map(g => g.averageScore));
-              }
-              classAvgs.push({
-                name: cls.classroomName,
-                'Điểm trung bình': Math.round(avg * 100) / 100,
-                'Số HS': validGrades.length,
-              });
-
-              // Tính xếp loại từng HS trong lớp dạy
-              const rc = { 'Giỏi': 0, 'Khá': 0, 'Trung bình': 0, 'Yếu': 0 };
-              validGrades.forEach(g => {
-                const r = getRank(g.averageScore);
-                if (r === 'Trung bình') rc['Trung bình']++;
-                else rc[r]++;
-              });
-              rankByClass.push({ name: cls.classroomName, ...rc });
-            } catch { }
-          }
-
-          setTeachingTotal(classrooms.length);
-          setTeachingClassAvg(classAvgs);
-          setTeachingRankByClass(rankByClass);
-          if (totalGraded > 0) setTeachingPassRate(Math.round((passCount / totalGraded) * 100));
-
-          if (allScores.length > 0) {
-            const overall = allScores.reduce((a, b) => a + b, 0) / allScores.length;
-            setTeachingOverallAvg(Math.round(overall * 100) / 100);
-          }
-
-          // Lớp có Điểm trung bình cao nhất
-          if (classAvgs.length > 0) {
-            const best = classAvgs.reduce((a, b) => (a['Điểm trung bình'] >= b['Điểm trung bình'] ? a : b));
-            if (best['Điểm trung bình'] > 0) setTeachingBestClass(`${best.name} (${best['Điểm trung bình']})`);
-          }
-        } catch { }
-
+        const sems = await teacherService.getSemesters();
+        setSemesters(sems);
+        const current = sems.find(s => s.isCurrent);
+        const semId = current?.id || '';
+        if (current) setSelectedSemester(current.id);
+        await loadStats(semId);
       } catch { setError('Không thể tải dữ liệu thống kê'); }
       finally { setLoading(false); }
     })();
   }, []);
 
+  const handleSemesterChange = async (semId) => {
+    setSelectedSemester(semId);
+    setLoading(true);
+    await loadStats(semId);
+    setLoading(false);
+  };
+
+
+  const axisTick = { fill: t.muted, fontSize: 11 };
+  const tooltipStyle = {
+    background: t.paper, border: `1px solid ${t.border}`, borderRadius: 4,
+    boxShadow: 'none', fontSize: 12, color: t.ink,
+  };
+  const legendStyle = { fontSize: 12, color: t.muted };
+  const gridProps = { strokeDasharray: '2 4', stroke: t.border, strokeWidth: 1, vertical: false };
+
   if (loading) return (
     <Box sx={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', p: 8, gap: 2 }}>
-      <CircularProgress sx={{ color: '#EC4899' }} size={48} />
-      <Typography variant="body2" sx={{ color: 'text.secondary' }}>Đang tải thống kê...</Typography>
+      <CircularProgress sx={{ color: t.primary }} size={36} thickness={4} />
+      <Typography variant="body2" sx={{ color: t.muted }}>Đang tải thống kê...</Typography>
     </Box>
   );
 
+  const currentSem = semesters.find(s => s.id === selectedSemester);
+  const semLabel = currentSem ? `${currentSem.name}, ${currentSem.academicYearName}` : null;
+
   return (
-    <Box sx={{
-      '@keyframes slideUp': { from: { opacity: 0, transform: 'translateY(20px)' }, to: { opacity: 1, transform: 'none' } },
-      animation: 'slideUp 0.5s ease-out',
-    }}>
+    <Box>
+      <PageHeader
+        overline={`Giáo viên · Thống kê${semLabel ? ` · ${semLabel}` : ''}`}
+        title="Thống kê kết quả học tập"
+        subtitle="Xếp loại học lực và điểm trung bình của lớp chủ nhiệm và các lớp giảng dạy."
+        actions={semesters.length > 0 && (
+          <TextField select label="Học kỳ" value={selectedSemester} size="small"
+            onChange={(e) => handleSemesterChange(e.target.value)}
+            sx={{ minWidth: 220 }}>
+            {semesters.map(s => (
+              <MenuItem key={s.id} value={s.id}>
+                {s.name} — {s.academicYearName}{s.isCurrent ? ' (hiện tại)' : ''}
+              </MenuItem>
+            ))}
+          </TextField>
+        )}
+      />
+
       {error && <Alert severity="warning" sx={{ mb: 2 }}>{error}</Alert>}
 
       {/* ==================== HOMEROOM SECTION ==================== */}
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 3 }}>
-        <Avatar sx={{ width: 52, height: 52, background: 'linear-gradient(135deg, #FF6584, #EC4899)', boxShadow: '0 4px 20px rgba(255,101,132,0.3)' }}>
-          <HomeRounded sx={{ fontSize: 28 }} />
-        </Avatar>
-        <Box>
-          <Typography variant="h5" sx={{ color: 'text.primary', fontWeight: 800, letterSpacing: '-0.02em' }}>Thống kê lớp chủ nhiệm</Typography>
-          <Typography variant="body2" sx={{ color: 'text.secondary' }}>Kết quả học tập và xếp loại</Typography>
-        </Box>
-      </Box>
+      <PartHeading
+        title={homeroomClassData?.classroomName ? `Lớp chủ nhiệm ${homeroomClassData.classroomName}` : 'Lớp chủ nhiệm'}
+        subtitle="Kết quả học tập và xếp loại học lực"
+      />
 
       {hasHomeroom ? (
         <>
-          {/* Rank stat cards */}
-          <Box sx={{ display: 'flex', gap: 1.5, mb: 3, flexWrap: 'wrap' }}>
+          {/* Xếp loại — số liệu */}
+          <Grid container spacing={2} sx={{ mb: 2.5 }}>
             {[
-              { label: 'Sĩ số', value: homeroomTotal, icon: <SchoolRounded sx={{ fontSize: 18 }} />, color: '#6C63FF' },
-              { label: 'Giỏi', value: homeroomRankCount['Giỏi'], icon: <EmojiEventsRounded sx={{ fontSize: 18 }} />, color: '#10B981' },
-              { label: 'Khá', value: homeroomRankCount['Khá'], icon: <ThumbUpRounded sx={{ fontSize: 18 }} />, color: '#2196F3' },
-              { label: 'Trung bình', value: homeroomRankCount['Trung bình'], icon: <GradeRounded sx={{ fontSize: 18 }} />, color: '#FF9800' },
-              { label: 'Yếu', value: homeroomRankCount['Yếu'], icon: <SentimentDissatisfiedRounded sx={{ fontSize: 18 }} />, color: '#FF5252' },
-              { label: 'Chưa xét', value: homeroomRankCount['Chưa xét'], icon: <HelpOutlineRounded sx={{ fontSize: 18 }} />, color: '#9E9E9E' },
-            ].map((r, i) => (
-              <Card key={r.label} sx={{ flex: '1 1 100px', borderRadius: 3, animation: `slideUp 0.5s ease-out ${i * 0.06}s both`, transition: 'all 0.3s', border: '1px solid', borderColor: `${r.color}25`, '&:hover': { transform: 'translateY(-2px)', boxShadow: `0 4px 16px ${r.color}20` } }}>
-                <CardContent sx={{ p: 1.5, '&:last-child': { pb: 1.5 }, textAlign: 'center' }}>
-                  <Avatar sx={{ backgroundColor: `${r.color}18`, color: r.color, mx: 'auto', mb: 0.5, width: 32, height: 32 }}>{r.icon}</Avatar>
-                  <Typography variant="h5" sx={{ fontWeight: 800, color: r.color, lineHeight: 1.1 }}>{r.value}</Typography>
-                  <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600, fontSize: '0.65rem' }}>{r.label}</Typography>
-                </CardContent>
-              </Card>
+              { label: 'Sĩ số', value: homeroomTotal, tone: 'ink' },
+              { label: 'Giỏi', value: homeroomRankCount['Giỏi'], tone: RANK_TONES['Giỏi'] },
+              { label: 'Khá', value: homeroomRankCount['Khá'], tone: RANK_TONES['Khá'] },
+              { label: 'Trung bình', value: homeroomRankCount['Trung bình'], tone: RANK_TONES['Trung bình'] },
+              { label: 'Yếu', value: homeroomRankCount['Yếu'], tone: RANK_TONES['Yếu'] },
+              { label: 'Chưa xét', value: homeroomRankCount['Chưa xét'], tone: 'muted' },
+            ].map((r) => (
+              <Grid key={r.label} size={{ xs: 4, sm: 4, md: 2 }}>
+                <Stat label={r.label} value={r.value} tone={r.tone} />
+              </Grid>
             ))}
-          </Box>
+          </Grid>
 
-          <Grid container spacing={3} sx={{ mb: 4 }}>
+          <Grid container spacing={2.5} sx={{ mb: 4 }}>
             {/* Pie Chart */}
             <Grid size={{ xs: 12, md: 5 }}>
-              <Card sx={{ height: '100%' }}>
-                <CardContent>
-                  <Typography variant="h6" sx={{ color: 'text.primary', fontWeight: 600, mb: 2 }}>Phân bố xếp loại</Typography>
-                  {homeroomRankData.length > 0 ? (
-                    <ResponsiveContainer width="100%" height={280}>
-                      <PieChart>
-                        <Pie data={homeroomRankData} cx="50%" cy="50%" innerRadius={60} outerRadius={100} paddingAngle={4} dataKey="value"
-                          label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}>
-                          {homeroomRankData.map((entry, idx) => <Cell key={idx} fill={entry.color} />)}
-                        </Pie>
-                        <Tooltip contentStyle={{ background: isDark ? '#1E293B' : '#fff', border: 'none', borderRadius: 8 }} />
-                        <Legend />
-                      </PieChart>
-                    </ResponsiveContainer>
-                  ) : (
-                    <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: 280 }}>
-                      <Typography variant="body2" sx={{ color: 'text.secondary' }}>Chưa có dữ liệu điểm</Typography>
-                    </Box>
-                  )}
-                </CardContent>
-              </Card>
+              <Section title="Phân bố xếp loại học lực" subtitle="Theo điểm trung bình các môn" sx={{ height: '100%' }}>
+                {homeroomRankData.length > 0 ? (
+                  <ResponsiveContainer width="100%" height={280}>
+                    <PieChart>
+                      <Pie data={homeroomRankData} cx="50%" cy="50%" innerRadius={62} outerRadius={96} paddingAngle={1}
+                        dataKey="value" stroke={t.paper} strokeWidth={2} isAnimationActive={false}
+                        label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
+                        labelLine={{ stroke: t.border }}>
+                        {homeroomRankData.map((entry, idx) => <Cell key={idx} fill={t[entry.color] || t.chart[idx % t.chart.length]} />)}
+                      </Pie>
+                      <Tooltip contentStyle={tooltipStyle} itemStyle={{ color: t.ink }} />
+                      <Legend iconType="square" iconSize={10} wrapperStyle={legendStyle} />
+                    </PieChart>
+                  </ResponsiveContainer>
+                ) : (
+                  <ChartEmpty height={280} text="Chưa có dữ liệu điểm" />
+                )}
+              </Section>
             </Grid>
 
             {/* Bar Chart - by subject */}
             <Grid size={{ xs: 12, md: 7 }}>
-              <Card sx={{ height: '100%' }}>
-                <CardContent>
-                  <Typography variant="h6" sx={{ color: 'text.primary', fontWeight: 600, mb: 2 }}>Điểm trung bình theo môn</Typography>
-                  {homeroomSubjectAvg.length > 0 ? (
-                    <ResponsiveContainer width="100%" height={300}>
-                      <BarChart data={homeroomSubjectAvg} margin={{ top: 5, right: 20, left: 0, bottom: 50 }}>
-                        <CartesianGrid strokeDasharray="3 3" stroke={isDark ? '#334155' : '#E2E8F0'} />
-                        <XAxis dataKey="name" tick={{ fill: isDark ? '#94A3B8' : '#64748B', fontSize: 12 }} angle={-35} textAnchor="end" interval={0} height={60} />
-                        <YAxis domain={[0, 10]} tick={{ fill: isDark ? '#94A3B8' : '#64748B', fontSize: 12 }} />
-                        <Tooltip contentStyle={{ background: isDark ? '#1E293B' : '#fff', border: 'none', borderRadius: 8 }}
-                          formatter={(value) => [value.toFixed(2), 'Điểm trung bình']} />
-                        <Bar dataKey="Điểm trung bình" fill="#FF6584" radius={[4, 4, 0, 0]} />
-                      </BarChart>
-                    </ResponsiveContainer>
-                  ) : (
-                    <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: 280 }}>
-                      <Typography variant="body2" sx={{ color: 'text.secondary' }}>Chưa có dữ liệu</Typography>
-                    </Box>
-                  )}
-                </CardContent>
-              </Card>
+              <Section title="Điểm trung bình theo môn" subtitle="Thang điểm 10 · vạch đỏ là ngưỡng đạt 5,0" sx={{ height: '100%' }}>
+                {homeroomSubjectAvg.length > 0 ? (
+                  <ResponsiveContainer width="100%" height={300}>
+                    <BarChart data={homeroomSubjectAvg} margin={{ top: 8, right: 16, left: -16, bottom: 50 }}>
+                      <CartesianGrid {...gridProps} />
+                      <XAxis dataKey="name" tick={axisTick} tickLine={false} axisLine={{ stroke: t.border }}
+                        angle={-35} textAnchor="end" interval={0} height={60} />
+                      <YAxis domain={[0, 10]} tick={axisTick} tickLine={false} axisLine={false} />
+                      <Tooltip contentStyle={tooltipStyle} labelStyle={{ color: t.ink, fontWeight: 600 }}
+                        cursor={{ fill: t.subtle }}
+                        formatter={(value) => [value.toFixed(2), 'Điểm trung bình']} />
+                      <ReferenceLine y={5} stroke={t.accent} strokeDasharray="4 3" strokeWidth={1} />
+                      <Bar dataKey="Điểm trung bình" fill={t.chart[0]} radius={[2, 2, 0, 0]} maxBarSize={36} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                ) : (
+                  <ChartEmpty height={280} />
+                )}
+              </Section>
             </Grid>
           </Grid>
         </>
@@ -284,91 +327,82 @@ export default function TeacherStatistics() {
       )}
 
       {/* ==================== TEACHING SECTION (CHI TIẾT) ==================== */}
-      <Divider sx={{ mb: 3 }} />
+      <PartHeading
+        title="Các lớp giảng dạy"
+        subtitle={`${teachingTotal} lớp · Kết quả giảng dạy bộ môn`}
+      />
 
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 3 }}>
-        <Avatar sx={{ width: 52, height: 52, background: 'linear-gradient(135deg, #10B981, #06B6D4)', boxShadow: '0 4px 20px rgba(16,185,129,0.3)' }}>
-          <ClassRounded sx={{ fontSize: 28 }} />
-        </Avatar>
-        <Box>
-          <Typography variant="h5" sx={{ color: 'text.primary', fontWeight: 800, letterSpacing: '-0.02em' }}>Thống kê lớp dạy</Typography>
-          <Typography variant="body2" sx={{ color: 'text.secondary' }}>{teachingTotal} lớp • Kết quả giảng dạy</Typography>
-        </Box>
-      </Box>
+      {/* Số liệu tổng quan lớp dạy */}
+      <Grid container spacing={2} sx={{ mb: 2.5 }}>
+        <Grid size={{ xs: 6, md: 3 }}>
+          <Stat label="Số lớp dạy" value={teachingTotal} />
+        </Grid>
+        <Grid size={{ xs: 6, md: 3 }}>
+          <Stat label="Tỉ lệ đạt (≥ 5,0)" value={teachingPassRate != null ? `${teachingPassRate}%` : '—'} />
+        </Grid>
+        <Grid size={{ xs: 6, md: 3 }}>
+          <Stat
+            label="Điểm trung bình chung"
+            value={teachingOverallAvg != null ? teachingOverallAvg.toFixed(2) : '—'}
+            tone={teachingOverallAvg != null ? gradeTone(teachingOverallAvg) : 'ink'}
+            note={teachingOverallAvg != null ? `Xếp loại: ${getRank(teachingOverallAvg)}` : undefined}
+          />
+        </Grid>
+        <Grid size={{ xs: 6, md: 3 }}>
+          <Stat
+            label="Lớp cao nhất"
+            value={<Box component="span" sx={{ fontSize: '1.25rem', lineHeight: 1.6, display: 'block' }}>{teachingBestClass}</Box>}
+            tone="primary"
+          />
+        </Grid>
+      </Grid>
 
-      {/* Stat cards tổng quan lớp dạy */}
-      <Box sx={{ display: 'flex', gap: 2, mb: 3, flexWrap: 'wrap' }}>
-        {[
-          { label: 'Số lớp dạy', value: teachingTotal, icon: <ClassRounded sx={{ fontSize: 20 }} />, color: '#10B981' },
-          { label: 'Tỉ lệ đạt (≥5)', value: teachingPassRate != null ? `${teachingPassRate}%` : '—', icon: <ThumbUpRounded sx={{ fontSize: 20 }} />, color: '#6C63FF' },
-          { label: 'Điểm trung bình chung', value: teachingOverallAvg != null ? teachingOverallAvg.toFixed(2) : '—', icon: <TrendingUpRounded sx={{ fontSize: 20 }} />, color: '#2196F3' },
-          { label: 'Lớp cao nhất', value: teachingBestClass, icon: <EmojiEventsRounded sx={{ fontSize: 20 }} />, color: '#FF9800', isText: true },
-        ].map((r, i) => (
-          <Card key={r.label} sx={{ flex: '1 1 160px', borderRadius: 3, animation: `slideUp 0.5s ease-out ${i * 0.08}s both`, transition: 'all 0.3s', border: '1px solid', borderColor: `${r.color}25`, '&:hover': { transform: 'translateY(-2px)', boxShadow: `0 4px 20px ${r.color}20` } }}>
-            <CardContent sx={{ p: 2, '&:last-child': { pb: 2 }, display: 'flex', alignItems: 'center', gap: 1.5 }}>
-              <Avatar sx={{ width: 40, height: 40, backgroundColor: `${r.color}18`, color: r.color }}>{r.icon}</Avatar>
-              <Box>
-                <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600, fontSize: '0.65rem', display: 'block', lineHeight: 1.2 }}>{r.label}</Typography>
-                <Typography variant={r.isText ? 'body1' : 'h5'} sx={{ fontWeight: 800, color: r.color, lineHeight: 1.1 }}>{r.value}</Typography>
-              </Box>
-            </CardContent>
-          </Card>
-        ))}
-      </Box>
-
-      <Grid container spacing={3}>
+      <Grid container spacing={2.5}>
         {/* Biểu đồ xếp loại theo lớp (Stacked Bar) */}
         <Grid size={{ xs: 12, md: 6 }}>
-          <Card sx={{ height: '100%' }}>
-            <CardContent>
-              <Typography variant="h6" sx={{ color: 'text.primary', fontWeight: 600, mb: 2 }}>Xếp loại học sinh theo lớp</Typography>
-              {teachingRankByClass.length > 0 ? (
-                <ResponsiveContainer width="100%" height={340}>
-                  <BarChart data={teachingRankByClass} margin={{ top: 5, right: 20, left: 0, bottom: 50 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke={isDark ? '#334155' : '#E2E8F0'} />
-                    <XAxis dataKey="name" tick={{ fill: isDark ? '#94A3B8' : '#64748B', fontSize: 12 }} angle={-35} textAnchor="end" interval={0} height={60} />
-                    <YAxis tick={{ fill: isDark ? '#94A3B8' : '#64748B', fontSize: 12 }} />
-                    <Tooltip contentStyle={{ background: isDark ? '#1E293B' : '#fff', border: 'none', borderRadius: 8 }} />
-                    <Legend />
-                    <Bar dataKey="Giỏi" stackId="rank" fill="#4CAF50" radius={[0, 0, 0, 0]} />
-                    <Bar dataKey="Khá" stackId="rank" fill="#2196F3" />
-                    <Bar dataKey="Trung bình" stackId="rank" fill="#FF9800" />
-                    <Bar dataKey="Yếu" stackId="rank" fill="#FF5252" radius={[4, 4, 0, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
-              ) : (
-                <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: 340 }}>
-                  <Typography variant="body2" sx={{ color: 'text.secondary' }}>Chưa có dữ liệu</Typography>
-                </Box>
-              )}
-            </CardContent>
-          </Card>
+          <Section title="Xếp loại học sinh theo lớp" subtitle="Số học sinh theo từng mức học lực" sx={{ height: '100%' }}>
+            {teachingRankByClass.length > 0 ? (
+              <ResponsiveContainer width="100%" height={340}>
+                <BarChart data={teachingRankByClass} margin={{ top: 8, right: 16, left: -16, bottom: 50 }}>
+                  <CartesianGrid {...gridProps} />
+                  <XAxis dataKey="name" tick={axisTick} tickLine={false} axisLine={{ stroke: t.border }}
+                    angle={-35} textAnchor="end" interval={0} height={60} />
+                  <YAxis tick={axisTick} tickLine={false} axisLine={false} allowDecimals={false} />
+                  <Tooltip contentStyle={tooltipStyle} labelStyle={{ color: t.ink, fontWeight: 600 }} cursor={{ fill: t.subtle }} />
+                  <Legend iconType="square" iconSize={10} wrapperStyle={legendStyle} />
+                  <Bar dataKey="Giỏi" stackId="rank" fill={t[RANK_TONES['Giỏi']]} maxBarSize={44} />
+                  <Bar dataKey="Khá" stackId="rank" fill={t[RANK_TONES['Khá']]} maxBarSize={44} />
+                  <Bar dataKey="Trung bình" stackId="rank" fill={t[RANK_TONES['Trung bình']]} maxBarSize={44} />
+                  <Bar dataKey="Yếu" stackId="rank" fill={t[RANK_TONES['Yếu']]} radius={[2, 2, 0, 0]} maxBarSize={44} />
+                </BarChart>
+              </ResponsiveContainer>
+            ) : (
+              <ChartEmpty height={340} />
+            )}
+          </Section>
         </Grid>
 
         {/* Biểu đồ Điểm trung bình theo lớp */}
         <Grid size={{ xs: 12, md: 6 }}>
-          <Card sx={{ height: '100%' }}>
-            <CardContent>
-              <Typography variant="h6" sx={{ color: 'text.primary', fontWeight: 600, mb: 2 }}>Điểm trung bình theo lớp</Typography>
-              {teachingClassAvg.length > 0 ? (
-                <ResponsiveContainer width="100%" height={340}>
-                  <BarChart data={teachingClassAvg} margin={{ top: 5, right: 20, left: 0, bottom: 50 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke={isDark ? '#334155' : '#E2E8F0'} />
-                    <XAxis dataKey="name" tick={{ fill: isDark ? '#94A3B8' : '#64748B', fontSize: 12 }} angle={-35} textAnchor="end" interval={0} height={60} />
-                    <YAxis domain={[0, 10]} tick={{ fill: isDark ? '#94A3B8' : '#64748B', fontSize: 12 }} />
-                    <Tooltip contentStyle={{ background: isDark ? '#1E293B' : '#fff', border: 'none', borderRadius: 8 }}
-                      formatter={(value, name) => [name === 'Điểm trung bình' ? value.toFixed(2) : value, name]} />
-                    <Legend />
-                    <Bar dataKey="Điểm trung bình" fill="#10B981" radius={[4, 4, 0, 0]} barSize={50} />
-                  </BarChart>
-                </ResponsiveContainer>
-              ) : (
-                <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: 340 }}>
-                  <Typography variant="body2" sx={{ color: 'text.secondary' }}>Chưa có dữ liệu</Typography>
-                </Box>
-              )}
-            </CardContent>
-          </Card>
+          <Section title="Điểm trung bình theo lớp" subtitle="Thang điểm 10 · vạch đỏ là ngưỡng đạt 5,0" sx={{ height: '100%' }}>
+            {teachingClassAvg.length > 0 ? (
+              <ResponsiveContainer width="100%" height={340}>
+                <BarChart data={teachingClassAvg} margin={{ top: 8, right: 16, left: -16, bottom: 50 }}>
+                  <CartesianGrid {...gridProps} />
+                  <XAxis dataKey="name" tick={axisTick} tickLine={false} axisLine={{ stroke: t.border }}
+                    angle={-35} textAnchor="end" interval={0} height={60} />
+                  <YAxis domain={[0, 10]} tick={axisTick} tickLine={false} axisLine={false} />
+                  <Tooltip contentStyle={tooltipStyle} labelStyle={{ color: t.ink, fontWeight: 600 }} cursor={{ fill: t.subtle }}
+                    formatter={(value, name) => [name === 'Điểm trung bình' ? value.toFixed(2) : value, name]} />
+                  <Legend iconType="square" iconSize={10} wrapperStyle={legendStyle} />
+                  <ReferenceLine y={5} stroke={t.accent} strokeDasharray="4 3" strokeWidth={1} />
+                  <Bar dataKey="Điểm trung bình" fill={t.chart[0]} radius={[2, 2, 0, 0]} maxBarSize={44} />
+                </BarChart>
+              </ResponsiveContainer>
+            ) : (
+              <ChartEmpty height={340} />
+            )}
+          </Section>
         </Grid>
       </Grid>
     </Box>

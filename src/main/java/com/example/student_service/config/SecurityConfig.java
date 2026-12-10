@@ -1,6 +1,13 @@
 package com.example.student_service.config;
 
+import com.example.student_service.repositories.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
+import org.springframework.security.oauth2.core.OAuth2Error;
+import org.springframework.security.oauth2.core.OAuth2TokenValidator;
+import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -33,6 +40,7 @@ import java.util.List;
 public class SecurityConfig {
 
     private final JwtProperties jwtProperties;
+    private final UserRepository userRepository;
 
     /**
      * Chuỗi lọc bảo mật chính.
@@ -50,6 +58,11 @@ public class SecurityConfig {
                         // Endpoint yêu cầu đăng nhập
                         .requestMatchers("/change-password").authenticated()
                         .requestMatchers("/avatar/upload").authenticated()
+                        // Mọi role đã đăng nhập đều được xem thông báo của mình
+                        .requestMatchers("/notifications/**").authenticated()
+                        // Hạnh kiểm: GVCN set + HS xem (service tự kiểm tra role)
+                        .requestMatchers("/conducts/teacher/**").hasRole("TEACHER")
+                        .requestMatchers("/conducts/student/**").hasRole("STUDENT")
                         // Phân quyền theo vai trò
                         .requestMatchers("/students/**").hasRole("STUDENT")
                         .requestMatchers("/teacher/**").hasRole("TEACHER")
@@ -85,16 +98,40 @@ public class SecurityConfig {
         return source;
     }
 
-    /** Giải mã JWT bằng thuật toán HS512 với secret key */
+    /**
+     * Giải mã JWT bằng thuật toán HS512 với secret key.
+     * Ngoài kiểm tra mặc định (hạn token), mỗi access token còn được đối chiếu với DB:
+     * tài khoản bị khóa / không còn tồn tại / không còn APPROVED → token bị từ chối ngay (401),
+     * không phải đợi token hết hạn.
+     */
     @Bean
     JwtDecoder jwtDecoder() {
         SecretKeySpec secretKeySpec = new SecretKeySpec(
                 jwtProperties.getSignerKey().getBytes(), "HS512"
         );
-        return NimbusJwtDecoder
+        NimbusJwtDecoder decoder = NimbusJwtDecoder
                 .withSecretKey(secretKeySpec)
                 .macAlgorithm(MacAlgorithm.HS512)
                 .build();
+        decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(
+                JwtValidators.createDefault(), activeAccountValidator()));
+        return decoder;
+    }
+
+    private OAuth2TokenValidator<Jwt> activeAccountValidator() {
+        OAuth2Error inactive = new OAuth2Error("invalid_token", "Tài khoản đã bị khóa hoặc không còn hiệu lực", null);
+        return jwt -> {
+            Long userId;
+            try {
+                userId = Long.valueOf(jwt.getSubject());
+            } catch (NumberFormatException | NullPointerException e) {
+                return OAuth2TokenValidatorResult.failure(inactive);
+            }
+            boolean active = userRepository.findById(userId)
+                    .map(u -> !Boolean.TRUE.equals(u.getIsBanned()) && u.isApproved())
+                    .orElse(false);
+            return active ? OAuth2TokenValidatorResult.success() : OAuth2TokenValidatorResult.failure(inactive);
+        };
     }
 
     /**

@@ -20,5 +20,7 @@ public class GradeResponse {
     Double midtermScore;
     Double finalScore;
     Double averageScore;
+    Long semesterId;
+    String semesterName;
 
 }

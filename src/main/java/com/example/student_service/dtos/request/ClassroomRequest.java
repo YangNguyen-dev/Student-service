@@ -11,4 +11,5 @@ import lombok.experimental.FieldDefaults;
 public class ClassroomRequest {
     String classroomName;
     Integer maxStudents;
+    Long academicYearId;
 }

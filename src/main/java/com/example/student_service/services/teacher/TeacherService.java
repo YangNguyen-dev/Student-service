@@ -28,6 +28,8 @@ public class TeacherService implements TeacherServiceImp {
     StudentRepository studentRepository;
     GradeRepository gradeRepository;
     UserRepository userRepository;
+    SemesterRepository semesterRepository;
+    ScheduleRepository scheduleRepository;
 
     /** Lấy thông tin giáo viên từ userId */
     private Teacher getTeacher(Long userId) {
@@ -54,6 +56,16 @@ public class TeacherService implements TeacherServiceImp {
         if (!isTeaching) {
             throw new ApiException(ErrorCode.NOT_TEACHING_CLASS);
         }
+    }
+
+    /** Resolve semesterId: nếu null → dùng kỳ hiện tại */
+    private Long resolveSemesterId(Long semesterId) {
+        if (semesterId != null) {
+            return semesterId;
+        }
+        return semesterRepository.findByIsCurrentTrue()
+                .map(Semester::getId)
+                .orElse(null);
     }
 
     /** Xem hồ sơ giáo viên */
@@ -118,10 +130,15 @@ public class TeacherService implements TeacherServiceImp {
         return new ArrayList<>(classMap.values());
     }
 
-    /** Lấy lịch dạy của giáo viên */
+    /** Lấy lịch dạy của giáo viên theo học kỳ */
     @Override
-    public List<Schedule> getMySchedules(Long userId) {
-        return getTeacher(userId).getSchedules();
+    public List<Schedule> getMySchedules(Long userId, Long semesterId) {
+        Teacher teacher = getTeacher(userId);
+        Long resolvedSemesterId = resolveSemesterId(semesterId);
+        if (resolvedSemesterId != null) {
+            return scheduleRepository.findByTeacher_IdAndSemester_Id(teacher.getId(), resolvedSemesterId);
+        }
+        return teacher.getSchedules();
     }
 
     /** Lấy danh sách học sinh trong lớp (kiểm tra quyền) */
@@ -134,25 +151,49 @@ public class TeacherService implements TeacherServiceImp {
         return classroom.getStudents();
     }
 
-    /** Xem điểm đã nhập cho lớp (chỉ điểm do GV này nhập) */
+    /** Xem điểm đã nhập cho lớp theo kỳ (chỉ điểm do GV này nhập) */
     @Override
-    public List<Grade> getGradesByClass(Long userId, Long classId) {
+    public List<Grade> getGradesByClass(Long userId, Long classId, Long semesterId) {
         Teacher teacher = getTeacher(userId);
         checkTeachingClass(teacher, classId);
+        Long resolvedSemesterId = resolveSemesterId(semesterId);
+        if (resolvedSemesterId != null) {
+            return gradeRepository.findByTeacher_IdAndStudent_Classroom_ClassIdAndSemester_Id(
+                    teacher.getId(), classId, resolvedSemesterId);
+        }
         return gradeRepository.findByTeacher_IdAndStudent_Classroom_ClassId(
                 teacher.getId(), classId);
     }
 
-    /** Nhập/cập nhật điểm hàng loạt */
+    /** Nhập/cập nhật điểm hàng loạt theo học kỳ */
     @Override
     @Transactional
-    public void inputGrades(Long userId, Long classId, List<Grade> grades) {
+    public void inputGrades(Long userId, Long classId, Long semesterId, List<Grade> grades) {
         Teacher teacher = getTeacher(userId);
         Subject subject = teacher.getSubject();
+        if (subject == null) {
+            throw new ApiException(ErrorCode.SUBJECT_NOT_FOUND);
+        }
 
         classroomRepository.findById(classId)
                 .orElseThrow(() -> new ApiException(ErrorCode.CLASSROOM_NOT_FOUND));
         checkTeachingClass(teacher, classId);
+
+        // Resolve semester
+        Semester semester = null;
+        if (semesterId != null) {
+            semester = semesterRepository.findById(semesterId)
+                    .orElseThrow(() -> new ApiException(ErrorCode.SEMESTER_NOT_FOUND));
+        } else {
+            semester = semesterRepository.findByIsCurrentTrue()
+                    .orElseThrow(() -> new ApiException(ErrorCode.NO_CURRENT_SEMESTER));
+        }
+
+        // Chặn nhập điểm nếu đã qua ngày khóa sổ
+        if (semester.getGradeLockDate() != null
+                && !java.time.LocalDate.now().isBefore(semester.getGradeLockDate())) {
+            throw new ApiException(ErrorCode.GRADE_BOOK_LOCKED);
+        }
 
         for (Grade gradeInput : grades) {
             Student student = studentRepository.findById(gradeInput.getStudent().getId())
@@ -170,23 +211,58 @@ public class TeacherService implements TeacherServiceImp {
             grade.setTeacher(teacher);
             grade.setSubject(subject);
             grade.setStudent(student);
+            grade.setSemester(semester);
 
-            // Nếu đã có điểm cho HS-Môn này → cập nhật thay vì tạo mới
+            // Nếu đã có điểm cho HS-Môn-Kỳ này → cập nhật thay vì tạo mới
             gradeRepository
-                    .findByStudent_IdAndSubject_SubjectId(student.getId(), subject.getSubjectId())
+                    .findByStudent_IdAndSubject_SubjectIdAndSemester_Id(student.getId(), subject.getSubjectId(), semester.getId())
                     .ifPresent(existing -> grade.setGradeId(existing.getGradeId()));
 
             gradeRepository.save(grade);
         }
     }
 
-    /** GVCN xem tất cả điểm của học sinh trong lớp chủ nhiệm */
+    /** Xem hồ sơ của một học sinh — phải dạy hoặc chủ nhiệm lớp của HS đó */
     @Override
-    public List<Grade> getHomeroomGrades(Long userId) {
+    public Student getStudentProfile(Long teacherUserId, Long studentId) {
+        Teacher teacher = getTeacher(teacherUserId);
+        Student student = studentRepository.findById(studentId)
+                .orElseThrow(() -> new ApiException(ErrorCode.STUDENT_NOT_FOUND));
+        if (student.getClassroom() == null) {
+            throw new ApiException(ErrorCode.STUDENT_NO_CLASS);
+        }
+        checkTeachingClass(teacher, student.getClassroom().getClassId());
+        return student;
+    }
+
+    /** Xem điểm của một học sinh (tất cả môn) theo học kỳ */
+    @Override
+    public List<Grade> getStudentGrades(Long teacherUserId, Long studentId, Long semesterId) {
+        Teacher teacher = getTeacher(teacherUserId);
+        Student student = studentRepository.findById(studentId)
+                .orElseThrow(() -> new ApiException(ErrorCode.STUDENT_NOT_FOUND));
+        if (student.getClassroom() == null) {
+            throw new ApiException(ErrorCode.STUDENT_NO_CLASS);
+        }
+        checkTeachingClass(teacher, student.getClassroom().getClassId());
+        Long resolvedSemesterId = resolveSemesterId(semesterId);
+        if (resolvedSemesterId != null) {
+            return gradeRepository.findByStudent_IdAndSemester_Id(studentId, resolvedSemesterId);
+        }
+        return gradeRepository.findByStudent_Id(studentId);
+    }
+
+    /** GVCN xem tất cả điểm của học sinh trong lớp chủ nhiệm theo kỳ */
+    @Override
+    public List<Grade> getHomeroomGrades(Long userId, Long semesterId) {
         Teacher teacher = getTeacher(userId);
         Classroom homeroom = teacher.getClassroom();
         if (homeroom == null) {
             throw new ApiException(ErrorCode.CLASSROOM_NOT_FOUND);
+        }
+        Long resolvedSemesterId = resolveSemesterId(semesterId);
+        if (resolvedSemesterId != null) {
+            return gradeRepository.findByStudent_Classroom_ClassIdAndSemester_Id(homeroom.getClassId(), resolvedSemesterId);
         }
         return gradeRepository.findByStudent_Classroom_ClassId(homeroom.getClassId());
     }

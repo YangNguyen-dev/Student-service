@@ -16,7 +16,7 @@ public class GlobalExceptionHandle {
         ErrorCode errorCode = exception.getErrorCode();
         ApiResponse<?> response = ApiResponse.builder()
                 .code(errorCode.getCode())
-                .message(errorCode.getMessage())
+                .message(exception.getDetail() != null ? exception.getDetail() : errorCode.getMessage())
                 .build();
         return ResponseEntity.badRequest().body(response);
     }

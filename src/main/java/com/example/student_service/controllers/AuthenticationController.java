@@ -31,11 +31,14 @@ import java.util.Map;
 public class AuthenticationController {
     AuthenticationServiceImp service;
 
-    /** Đăng ký tài khoản mới */
+    /** Đăng ký tài khoản mới — tạo yêu cầu chờ duyệt, không cấp token */
     @PostMapping("/register")
     public ResponseEntity<ApiResponse<AuthResponse>> register(@RequestBody @Valid RegisterRequest request) {
+        AuthResponse data = service.register(request);
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(ApiResponse.<AuthResponse>builder().data(service.register(request)).build());
+                .body(ApiResponse.<AuthResponse>builder()
+                        .message("Đăng ký đã được gửi và đang chờ quản trị viên duyệt")
+                        .data(data).build());
     }
 
     /** Đăng nhập */

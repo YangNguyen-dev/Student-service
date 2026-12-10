@@ -1,14 +1,11 @@
 import { useState, useEffect } from 'react';
 import { studentService } from '../../services/studentService';
 import {
-  Box, Typography, Card, CardContent, Table, TableBody, TableCell, TableContainer,
-  TableHead, TableRow, CircularProgress, Alert, Avatar, Grid, Chip, Tooltip,
-  useTheme,
+  Box, Typography, Card, Table, TableBody, TableCell, TableContainer,
+  TableHead, TableRow, CircularProgress, Alert, Tooltip, TextField, MenuItem,
 } from '@mui/material';
-import {
-  ScheduleRounded, ClassRounded, PersonRounded, AccessTimeRounded,
-  TodayRounded, EventNoteRounded, SchoolRounded,
-} from '@mui/icons-material';
+import { useTokens } from '../../theme/tokens';
+import { PageHeader } from '../../components/ui';
 
 const DAYS = [
   { value: 'MONDAY', label: 'Thứ 2', short: 'T2' },
@@ -28,20 +25,6 @@ const PERIOD_TIMES = {
   5: '10:50 - 11:35',
 };
 
-// Vibrant color palette for subjects
-const SUBJECT_COLORS = [
-  '#6C63FF', '#FF6584', '#10B981', '#F59E0B',
-  '#06B6D4', '#8B5CF6', '#EC4899', '#EF4444',
-  '#14B8A6', '#F97316', '#3B82F6',
-];
-
-const getSubjectColor = (subjectName) => {
-  if (!subjectName) return '#6B7280';
-  let hash = 0;
-  for (let i = 0; i < subjectName.length; i++) hash = subjectName.charCodeAt(i) + ((hash << 5) - hash);
-  return SUBJECT_COLORS[Math.abs(hash) % SUBJECT_COLORS.length];
-};
-
 const getCurrentDayValue = () => {
   const d = new Date().getDay(); // 0=Sun
   const map = { 1: 'MONDAY', 2: 'TUESDAY', 3: 'WEDNESDAY', 4: 'THURSDAY', 5: 'FRIDAY', 6: 'SATURDAY' };
@@ -49,23 +32,37 @@ const getCurrentDayValue = () => {
 };
 
 export default function StudentSchedule() {
-  const theme = useTheme();
-  const isDark = theme.palette.mode === 'dark';
+  const t = useTokens();
   const [schedule, setSchedule] = useState([]);
   const [classroom, setClassroom] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const todayValue = getCurrentDayValue();
+  const [semesters, setSemesters] = useState([]);
+  const [selectedSemester, setSelectedSemester] = useState('');
 
   useEffect(() => {
     (async () => {
       try {
-        const [s, c] = await Promise.all([studentService.getSchedule(), studentService.getClassroom()]);
-        setSchedule(s); setClassroom(c);
+        const [s, c, sems] = await Promise.all([
+          studentService.getSchedule(),
+          studentService.getClassroom(),
+          studentService.getSemesters(),
+        ]);
+        setSchedule(s); setClassroom(c); setSemesters(sems);
+        const current = sems.find(sem => sem.isCurrent);
+        if (current) setSelectedSemester(current.id);
       } catch { setError('Không thể tải dữ liệu'); }
       finally { setLoading(false); }
     })();
   }, []);
+
+  const handleSemesterChange = async (semId) => {
+    setSelectedSemester(semId);
+    try {
+      setSchedule(await studentService.getSchedule(semId || undefined));
+    } catch { setError('Không thể tải lịch học'); }
+  };
 
   // Build grid
   const grid = {};
@@ -80,223 +77,117 @@ export default function StudentSchedule() {
 
   if (loading) return (
     <Box sx={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', p: 8, gap: 2 }}>
-      <CircularProgress sx={{ color: '#6C63FF' }} size={48} />
-      <Typography variant="body2" sx={{ color: 'text.secondary' }}>Đang tải lịch học...</Typography>
+      <CircularProgress size={32} />
+      <Typography variant="body2" sx={{ color: t.muted }}>Đang tải lịch học...</Typography>
     </Box>
   );
   if (error) return <Alert severity="error">{error}</Alert>;
 
+  const currentSem = semesters.find(s => s.id === selectedSemester);
+  const subtitleParts = [
+    classroom?.classroomName && `Lớp ${classroom.classroomName}`,
+    classroom?.homeroomTeacher && `GVCN: ${classroom.homeroomTeacher}`,
+    currentSem && `${currentSem.name} — Năm học ${currentSem.academicYearName}`,
+  ].filter(Boolean);
+
+  const cellRule = { borderRight: `1px solid ${t.border}`, '&:last-of-type': { borderRight: 0 } };
+
   return (
-    <Box sx={{
-      animation: 'fadeIn 0.5s ease-out',
-      '@keyframes fadeIn': { from: { opacity: 0, transform: 'translateY(12px)' }, to: { opacity: 1, transform: 'none' } },
-      '@keyframes slideUp': { from: { opacity: 0, transform: 'translateY(20px)' }, to: { opacity: 1, transform: 'none' } },
-    }}>
-      {/* Header */}
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 3 }}>
-        <Avatar sx={{
-          width: 52, height: 52,
-          background: 'linear-gradient(135deg, #06B6D4, #6C63FF)',
-          boxShadow: '0 4px 20px rgba(6,182,212,0.3)',
-          animation: 'slideUp 0.4s ease-out',
-        }}>
-          <ScheduleRounded sx={{ fontSize: 28 }} />
-        </Avatar>
-        <Box>
-          <Typography variant="h5" sx={{ color: 'text.primary', fontWeight: 800, letterSpacing: '-0.02em' }}>
-            Thời khóa biểu
-          </Typography>
-          <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-            Lịch học hàng tuần
-          </Typography>
-        </Box>
-      </Box>
-
-      {/* Summary Cards */}
-      <Box sx={{ display: 'flex', gap: 2, mb: 3, flexWrap: 'wrap' }}>
-        {/* Classroom Card */}
-        {classroom && (
-          <Card sx={{
-            flex: '1 1 160px', borderRadius: 3,
-            animation: 'slideUp 0.5s ease-out both',
-            transition: 'all 0.3s ease',
-            border: '1px solid', borderColor: '#FF658425',
-            '&:hover': { transform: 'translateY(-2px)', boxShadow: '0 4px 20px rgba(255,101,132,0.2)' },
-          }}>
-            <CardContent sx={{ p: 2, '&:last-child': { pb: 2 }, display: 'flex', alignItems: 'center', gap: 1.5 }}>
-              <Avatar sx={{ width: 40, height: 40, background: '#FF658415', color: '#FF6584' }}>
-                <ClassRounded sx={{ fontSize: 20 }} />
-              </Avatar>
-              <Box>
-                <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em', fontSize: '0.65rem', display: 'block', lineHeight: 1.2 }}>
-                  Lớp học
-                </Typography>
-                <Typography variant="h5" sx={{ fontWeight: 800, color: 'text.primary', lineHeight: 1.1 }}>
-                  {classroom.classroomName}
-                </Typography>
-                {classroom.homeroomTeacher && (
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.3, mt: 0.25 }}>
-                    <PersonRounded sx={{ fontSize: 11, color: 'text.secondary' }} />
-                    <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: '0.65rem' }}>
-                      GVCN: {classroom.homeroomTeacher}
-                    </Typography>
-                  </Box>
-                )}
-              </Box>
-            </CardContent>
-          </Card>
+    <Box>
+      <PageHeader
+        overline="Học sinh · Thời khóa biểu"
+        title="Thời khóa biểu"
+        subtitle={subtitleParts.length ? subtitleParts.join(' · ') : 'Lịch học hàng tuần'}
+        actions={semesters.length > 0 && (
+          <TextField select label="Học kỳ" value={selectedSemester} size="small"
+            onChange={(e) => handleSemesterChange(e.target.value)}
+            sx={{ minWidth: 220 }}>
+            {semesters.map(s => (
+              <MenuItem key={s.id} value={s.id}>
+                {s.name} — {s.academicYearName}{s.isCurrent ? ' (hiện tại)' : ''}
+              </MenuItem>
+            ))}
+          </TextField>
         )}
-
-        {/* Today Card */}
-        <Card sx={{
-          flex: '1 1 160px', borderRadius: 3,
-          animation: 'slideUp 0.5s ease-out 0.1s both',
-          transition: 'all 0.3s ease',
-          border: '1px solid', borderColor: '#10B98125',
-          '&:hover': { transform: 'translateY(-2px)', boxShadow: '0 4px 20px rgba(16,185,129,0.2)' },
-        }}>
-          <CardContent sx={{ p: 2, '&:last-child': { pb: 2 }, display: 'flex', alignItems: 'center', gap: 1.5 }}>
-            <Avatar sx={{ width: 40, height: 40, background: '#10B98115', color: '#10B981' }}>
-              <TodayRounded sx={{ fontSize: 20 }} />
-            </Avatar>
-            <Box>
-              <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em', fontSize: '0.65rem', display: 'block', lineHeight: 1.2 }}>
-                Hôm nay
-              </Typography>
-              <Typography variant="h5" sx={{ fontWeight: 800, color: '#10B981', lineHeight: 1.1 }}>
-                {todaySchedule.length} <Typography component="span" variant="body2" sx={{ color: 'text.secondary', fontWeight: 500 }}>tiết</Typography>
-              </Typography>
-            </Box>
-          </CardContent>
-        </Card>
-
-        {/* Total Subjects */}
-        <Card sx={{
-          flex: '1 1 160px', borderRadius: 3,
-          animation: 'slideUp 0.5s ease-out 0.2s both',
-          transition: 'all 0.3s ease',
-          border: '1px solid', borderColor: '#6C63FF25',
-          '&:hover': { transform: 'translateY(-2px)', boxShadow: '0 4px 20px rgba(108,99,255,0.2)' },
-        }}>
-          <CardContent sx={{ p: 2, '&:last-child': { pb: 2 }, display: 'flex', alignItems: 'center', gap: 1.5 }}>
-            <Avatar sx={{ width: 40, height: 40, background: '#6C63FF15', color: '#6C63FF' }}>
-              <SchoolRounded sx={{ fontSize: 20 }} />
-            </Avatar>
-            <Box>
-              <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em', fontSize: '0.65rem', display: 'block', lineHeight: 1.2 }}>
-                Tổng môn
-              </Typography>
-              <Typography variant="h5" sx={{ fontWeight: 800, color: '#6C63FF', lineHeight: 1.1 }}>
-                {totalSubjects} <Typography component="span" variant="body2" sx={{ color: 'text.secondary', fontWeight: 500 }}>môn</Typography>
-              </Typography>
-            </Box>
-          </CardContent>
-        </Card>
-      </Box>
+      />
 
       {/* Schedule Grid */}
-      <Card sx={{
-        borderRadius: 3, overflow: 'hidden',
-        animation: 'slideUp 0.6s ease-out 0.3s both',
-      }}>
+      <Card sx={{ overflow: 'hidden' }}>
         <Box sx={{
-          p: 2.5, pb: 1.5,
-          background: isDark
-            ? 'linear-gradient(135deg, rgba(6,182,212,0.08) 0%, rgba(108,99,255,0.05) 100%)'
-            : 'linear-gradient(135deg, rgba(6,182,212,0.06) 0%, rgba(108,99,255,0.03) 100%)',
+          px: 2.5, py: 1.75, borderBottom: `2px solid ${t.rule}`,
+          display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 2, flexWrap: 'wrap',
         }}>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-            <EventNoteRounded sx={{ color: '#06B6D4', fontSize: 20 }} />
-            <Typography variant="subtitle1" sx={{ fontWeight: 700, color: 'text.primary' }}>
-              Lịch học chi tiết
-            </Typography>
-          </Box>
+          <Typography variant="h6" component="h2" sx={{ color: t.ink, fontSize: '1.05rem' }}>
+            Lịch học trong tuần
+          </Typography>
+          <Typography variant="caption" className="tabular" sx={{ color: t.muted }}>
+            Hôm nay: <Box component="strong" sx={{ color: t.ink }}>{todaySchedule.length} tiết</Box>
+            {' · '}Tổng: <Box component="strong" sx={{ color: t.ink }}>{totalSubjects} môn</Box>
+          </Typography>
         </Box>
 
         <TableContainer>
-          <Table size="small">
+          <Table size="small" sx={{ tableLayout: 'fixed', minWidth: 760, '& td, & th': cellRule }}>
             <TableHead>
               <TableRow>
-                <TableCell sx={{ fontWeight: 700, color: 'text.secondary', width: 90, fontSize: '0.8rem' }}>
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                    <AccessTimeRounded sx={{ fontSize: 14 }} /> Tiết
-                  </Box>
-                </TableCell>
+                <TableCell sx={{ width: 104 }}>Tiết</TableCell>
                 {DAYS.map(d => {
                   const isToday = d.value === todayValue;
                   return (
-                    <TableCell key={d.value} align="center" sx={{
-                      fontWeight: 700, fontSize: '0.8rem', minWidth: 110,
-                      color: isToday ? '#6C63FF' : 'text.secondary',
-                      position: 'relative',
-                    }}>
-                      <Box>
-                        {d.label}
-                        {isToday && (
-                          <Chip label="Hôm nay" size="small" sx={{
-                            ml: 0.5, height: 16, fontSize: '0.6rem', fontWeight: 700,
-                            backgroundColor: '#6C63FF15', color: '#6C63FF',
-                          }} />
-                        )}
-                      </Box>
+                    <TableCell key={d.value} align="center" sx={isToday ? {
+                      color: t.primary, backgroundColor: t.primarySoft,
+                      borderBottom: `2px solid ${t.primary}`,
+                    } : undefined}>
+                      {d.label}
+                      {isToday && (
+                        <Box component="span" sx={{ display: 'block', fontSize: '0.62rem', letterSpacing: '0.04em', fontWeight: 500 }}>
+                          Hôm nay
+                        </Box>
+                      )}
                     </TableCell>
                   );
                 })}
               </TableRow>
             </TableHead>
             <TableBody>
-              {PERIODS.map((p, rowIdx) => (
-                <TableRow key={p} sx={{ animation: `slideUp 0.4s ease-out ${0.4 + rowIdx * 0.06}s both` }}>
-                  <TableCell>
-                    <Box sx={{ display: 'flex', flexDirection: 'column' }}>
-                      <Typography sx={{ fontWeight: 700, color: 'text.primary', fontSize: '0.9rem' }}>
-                        Tiết {p}
-                      </Typography>
-                      <Typography variant="caption" sx={{ color: 'text.disabled', fontSize: '0.65rem' }}>
-                        {PERIOD_TIMES[p]}
-                      </Typography>
-                    </Box>
+              {PERIODS.map(p => (
+                <TableRow key={p}>
+                  <TableCell sx={{ backgroundColor: t.subtle }}>
+                    <Typography sx={{ fontWeight: 600, color: t.ink, fontSize: '0.875rem' }}>
+                      Tiết {p}
+                    </Typography>
+                    <Typography variant="caption" className="tabular" sx={{ color: t.faint, fontSize: '0.68rem', display: 'block' }}>
+                      {PERIOD_TIMES[p]}
+                    </Typography>
                   </TableCell>
                   {DAYS.map(d => {
                     const s = grid[p]?.[d.value];
                     const isToday = d.value === todayValue;
-                    const color = getSubjectColor(s?.subject);
+                    const isCeremony = s?.scheduleType === 'CEREMONY';
+                    const title = s ? (s.subject || (isCeremony ? 'Chào cờ' : 'Sinh hoạt lớp')) : '';
                     return (
-                      <TableCell key={d.value} sx={{
-                        textAlign: 'center', p: 0.8,
-                        backgroundColor: isToday ? (isDark ? 'rgba(108,99,255,0.04)' : 'rgba(108,99,255,0.02)') : 'transparent',
+                      <TableCell key={d.value} align="center" sx={{
+                        height: 64, px: 1, verticalAlign: 'middle',
+                        backgroundColor: isToday ? t.primarySoft : t.paper,
                       }}>
                         {s ? (
-                          <Tooltip title={`${s.subject || (s.scheduleType === 'CEREMONY' ? 'Chào cờ' : 'Sinh hoạt')}${s.scheduleType === 'CEREMONY' ? ' • Toàn trường' : ` • GV: ${s.teacherName || '—'}`}`} arrow>
-                            <Box sx={{
-                              p: 1, borderRadius: 2,
-                              background: isDark ? `${color}12` : `${color}08`,
-                              border: `1px solid ${color}20`,
-                              transition: 'all 0.25s ease',
-                              cursor: 'default',
-                              '&:hover': {
-                                background: isDark ? `${color}20` : `${color}14`,
-                                transform: 'scale(1.03)',
-                                boxShadow: `0 4px 12px ${color}18`,
-                              },
-                            }}>
+                          <Tooltip title={`${s.subject || (isCeremony ? 'Chào cờ' : 'Sinh hoạt')}${isCeremony ? ' • Toàn trường' : ` • GV: ${s.teacherName || '—'}`}`} arrow>
+                            <Box sx={{ cursor: 'default', minWidth: 0 }}>
                               <Typography variant="body2" sx={{
-                                fontWeight: 700, color, fontSize: '0.8rem',
+                                fontWeight: 700, color: s.subject ? t.ink : t.primary, fontSize: '0.84rem',
                                 whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
                               }}>
-                                {s.subject || (s.scheduleType === 'CEREMONY' ? '🚩 Chào cờ' : '🏫 Sinh hoạt lớp')}
+                                {title}
                               </Typography>
                               <Typography variant="caption" sx={{
-                                color: 'text.secondary', display: 'block', fontSize: '0.65rem',
+                                color: t.muted, display: 'block', fontSize: '0.7rem',
                                 whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
                               }}>
-                                {s.scheduleType === 'CEREMONY' ? 'Toàn trường' : (s.teacherName || '—')}
+                                {isCeremony ? 'Toàn trường' : (s.teacherName || '—')}
                               </Typography>
                             </Box>
                           </Tooltip>
-                        ) : (
-                          <Typography variant="caption" sx={{ color: 'text.disabled' }}>—</Typography>
-                        )}
+                        ) : null}
                       </TableCell>
                     );
                   })}
