@@ -541,6 +541,15 @@ public class AdminService implements AdminServiceImp {
     public Semester updateSemester(Long id, SemesterRequest request) {
         Semester semester = getSemesterById(id);
         AcademicYear ay = getAcademicYearById(request.getAcademicYearId());
+<<<<<<< HEAD
+=======
+        semesterRepository.findByNameAndAcademicYear_Id(request.getName(), request.getAcademicYearId())
+                .ifPresent(existing -> {
+                    if (!existing.getId().equals(id)) {
+                        throw new ApiException(ErrorCode.SEMESTER_EXISTS);
+                    }
+                });
+>>>>>>> bd547ef (unittest)
         semester.setName(request.getName());
         semester.setAcademicYear(ay);
         semester.setStartDate(request.getStartDate() != null ? LocalDate.parse(request.getStartDate()) : null);

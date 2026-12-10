@@ -171,6 +171,9 @@ public class TeacherService implements TeacherServiceImp {
     public void inputGrades(Long userId, Long classId, Long semesterId, List<Grade> grades) {
         Teacher teacher = getTeacher(userId);
         Subject subject = teacher.getSubject();
+        if (subject == null) {
+            throw new ApiException(ErrorCode.SUBJECT_NOT_FOUND);
+        }
 
         classroomRepository.findById(classId)
                 .orElseThrow(() -> new ApiException(ErrorCode.CLASSROOM_NOT_FOUND));

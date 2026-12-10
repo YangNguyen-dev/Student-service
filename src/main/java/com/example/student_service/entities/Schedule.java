@@ -20,7 +20,7 @@ public class Schedule {
     @Column(name = "day")
     private Day day;
 
-    @Column(name = "period")
+    @Column(name = "period_number")
     private Integer period;
 
     @ManyToOne(fetch = FetchType.LAZY)

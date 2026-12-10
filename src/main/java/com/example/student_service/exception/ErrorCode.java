@@ -12,7 +12,7 @@ public enum ErrorCode {
     USER_EXISTS(1001, "User already exists"),
     USER_NOT_FOUND(1002, "User not found"),
     INVALID_PASSWORD(1003, "Mật khẩu hiện tại không đúng"),
-    INVALID_ROLE(1004, "Invalid role. Must be STUDENT, TEACHER, or ADMIN"),
+    INVALID_ROLE(1004, "Public registration only supports the STUDENT role"),
     STUDENT_NOT_FOUND(1005, "Student not found"),
     TEACHER_NOT_FOUND(1006, "Teacher not found"),
     CLASSROOM_NOT_FOUND(1007, "Classroom not found"),
