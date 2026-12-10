@@ -2,15 +2,17 @@ import { useState, useEffect } from 'react';
 import { teacherService } from '../../services/teacherService';
 import {
   Box, Typography, Card, CardContent, Table, TableBody, TableCell, TableContainer,
-  TableHead, TableRow, CircularProgress, Alert, Avatar, Chip, Button, Grid,
-  Dialog, DialogTitle, DialogContent, DialogActions, TextField, IconButton, Tooltip,
-  useTheme,
+  TableHead, TableRow, CircularProgress, Alert, Button, Grid,
+  Dialog, DialogTitle, DialogContent, DialogActions, TextField,
 } from '@mui/material';
 import {
-  ClassRounded, VisibilityRounded, GradeRounded, ArrowBackRounded, SaveRounded,
+  VisibilityRounded, GradeRounded, ArrowBackRounded, SaveRounded,
 } from '@mui/icons-material';
+import { useTokens, gradeColor } from '../../theme/tokens';
+import { PageHeader, EmptyState } from '../../components/ui';
 
 export default function TeacherClassrooms() {
+  const t = useTokens();
   const [classrooms, setClassrooms] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -80,138 +82,164 @@ export default function TeacherClassrooms() {
     finally { setSaving(false); }
   };
 
+  // Bảng kẻ ô như sổ điểm giấy
+  const ruledTable = {
+    '& .MuiTableCell-root': { borderRight: `1px solid ${t.border}` },
+    '& .MuiTableCell-root:last-of-type': { borderRight: 0 },
+  };
+
+  const backButton = (
+    <Button variant="outlined" startIcon={<ArrowBackRounded />} onClick={() => setView('list')} sx={{ color: t.muted }}>
+      Danh sách lớp
+    </Button>
+  );
+
+  const loadingBox = <Box sx={{ p: 6, textAlign: 'center' }}><CircularProgress size={28} /></Box>;
+
   if (loading) return (
     <Box sx={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', p: 8, gap: 2 }}>
-      <CircularProgress sx={{ color: '#06B6D4' }} size={48} />
-      <Typography variant="body2" sx={{ color: 'text.secondary' }}>Đang tải lớp học...</Typography>
+      <CircularProgress size={32} />
+      <Typography variant="body2" sx={{ color: t.muted }}>Đang tải lớp học...</Typography>
     </Box>
   );
 
   return (
-    <Box sx={{
-      '@keyframes slideUp': { from: { opacity: 0, transform: 'translateY(20px)' }, to: { opacity: 1, transform: 'none' } },
-      animation: 'slideUp 0.5s ease-out',
-    }}>
+    <Box>
+      {view === 'list' && (
+        <PageHeader overline="Giáo viên · Lớp học" title="Lớp học của tôi" subtitle={`${classrooms.length} lớp`} />
+      )}
+      {view === 'students' && (
+        <PageHeader
+          overline="Giáo viên · Lớp học"
+          title={`Học sinh lớp ${selectedClass?.classroomName || ''}`}
+          subtitle={`Sĩ số: ${students.length} học sinh`}
+          actions={<>
+            {backButton}
+            <Button variant="contained" startIcon={<GradeRounded />} onClick={openGradeInput}>Nhập điểm</Button>
+          </>}
+        />
+      )}
+      {view === 'grades' && (
+        <PageHeader
+          overline="Giáo viên · Sổ điểm"
+          title={`Điểm lớp ${selectedClass?.classroomName || ''}`}
+          actions={backButton}
+        />
+      )}
+
       {error && <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError('')}>{error}</Alert>}
       {success && <Alert severity="success" sx={{ mb: 2 }}>{success}</Alert>}
 
       {view === 'list' && (
-        <>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 3 }}>
-            <Avatar sx={{ width: 52, height: 52, background: 'linear-gradient(135deg, #06B6D4, #6C63FF)', boxShadow: '0 4px 20px rgba(6,182,212,0.3)' }}>
-              <ClassRounded sx={{ fontSize: 28 }} />
-            </Avatar>
-            <Box>
-              <Typography variant="h5" sx={{ color: 'text.primary', fontWeight: 800, letterSpacing: '-0.02em' }}>Lớp học của tôi</Typography>
-              <Typography variant="body2" sx={{ color: 'text.secondary' }}>{classrooms.length} lớp</Typography>
-            </Box>
-          </Box>
+        classrooms.length === 0 ? (
+          <Card><EmptyState title="Chưa được phân công lớp nào" /></Card>
+        ) : (
           <Grid container spacing={2}>
             {classrooms.map((c) => (
               <Grid size={{ xs: 12, sm: 6, md: 4 }} key={c.classId}>
-                <Card sx={{ transition: 'all 0.3s ease', '&:hover': { transform: 'translateY(-4px)', boxShadow: '0 8px 30px rgba(108,99,255,0.15)' } }}>
-                  <CardContent sx={{ p: 3 }}>
-                    <Typography variant="h6" sx={{ color: 'text.primary', fontWeight: 600, mb: 1 }}>{c.classroomName}</Typography>
-                    {c.homeroomTeacher && <Typography variant="body2" sx={{ color: 'text.secondary', mb: 2 }}>GVCN: {c.homeroomTeacher}</Typography>}
-                    <Box sx={{ display: 'flex', gap: 1 }}>
-                      <Button size="small" startIcon={<VisibilityRounded />} onClick={() => viewStudents(c)} sx={{ color: '#6C63FF' }}>Danh sách</Button>
-                      <Button size="small" startIcon={<GradeRounded />} onClick={() => viewGrades(c)} sx={{ color: '#4CAF50' }}>Điểm</Button>
+                <Card sx={{ height: '100%', '&:hover': { borderColor: t.primary } }}>
+                  <CardContent>
+                    <Typography variant="overline" component="div" sx={{ color: t.muted }}>Lớp</Typography>
+                    <Typography variant="h5" sx={{ color: t.ink, lineHeight: 1.2 }}>{c.classroomName}</Typography>
+                    <Typography variant="body2" sx={{ color: t.muted, mt: 0.5, minHeight: 20 }}>
+                      {c.homeroomTeacher ? `GVCN: ${c.homeroomTeacher}` : ''}
+                    </Typography>
+                    <Box sx={{ display: 'flex', gap: 1, mt: 2, pt: 1.5, borderTop: `1px solid ${t.border}` }}>
+                      <Button size="small" startIcon={<VisibilityRounded />} onClick={() => viewStudents(c)}>Danh sách</Button>
+                      <Button size="small" startIcon={<GradeRounded />} onClick={() => viewGrades(c)}>Điểm</Button>
                     </Box>
                   </CardContent>
                 </Card>
               </Grid>
             ))}
           </Grid>
-        </>
+        )
       )}
 
       {view === 'students' && (
-        <>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 3 }}>
-            <IconButton onClick={() => setView('list')} sx={{ color: 'text.secondary' }}><ArrowBackRounded /></IconButton>
-            <Typography variant="h5" sx={{ color: 'text.primary', fontWeight: 700 }}>HS lớp {selectedClass?.classroomName}</Typography>
-            <Box sx={{ flex: 1 }} />
-            <Button variant="contained" startIcon={<GradeRounded />} onClick={openGradeInput}>Nhập điểm</Button>
-          </Box>
-          <Card>
-            {detailLoading ? <Box sx={{ p: 6, textAlign: 'center' }}><CircularProgress sx={{ color: '#6C63FF' }} /></Box> : (
-              <TableContainer><Table>
-                <TableHead><TableRow>
-                  <TableCell sx={{ color: 'text.secondary', fontWeight: 600 }}>ID</TableCell>
-                  <TableCell sx={{ color: 'text.secondary', fontWeight: 600 }}>Họ tên</TableCell>
-                  <TableCell sx={{ color: 'text.secondary', fontWeight: 600 }}>Ngày sinh</TableCell>
-                </TableRow></TableHead>
-                <TableBody>
-                  {students.length === 0 ? <TableRow><TableCell colSpan={3} align="center" sx={{ py: 6, color: 'text.secondary' }}>Không có HS</TableCell></TableRow> :
-                    students.map((s) => (
-                      <TableRow key={s.studentId} hover>
-                        <TableCell sx={{ color: 'text.secondary' }}>{s.studentId}</TableCell>
-                        <TableCell sx={{ color: 'text.primary', fontWeight: 500 }}>{s.fullName || s.username}</TableCell>
-                        <TableCell sx={{ color: 'text.secondary' }}>{s.dateOfBirth || '—'}</TableCell>
-                      </TableRow>
-                    ))}
-                </TableBody>
-              </Table></TableContainer>
-            )}
-          </Card>
-        </>
+        <Card>
+          {detailLoading ? loadingBox : (
+            <TableContainer><Table sx={ruledTable}>
+              <TableHead><TableRow>
+                <TableCell align="center" sx={{ width: 80 }}>ID</TableCell>
+                <TableCell>Họ tên</TableCell>
+                <TableCell align="center">Ngày sinh</TableCell>
+              </TableRow></TableHead>
+              <TableBody>
+                {students.length === 0 ? <TableRow><TableCell colSpan={3} align="center" sx={{ py: 6, color: t.muted }}>Không có HS</TableCell></TableRow> :
+                  students.map((s) => (
+                    <TableRow key={s.studentId} hover>
+                      <TableCell align="center" className="tabular" sx={{ color: t.muted }}>{s.studentId}</TableCell>
+                      <TableCell sx={{ color: t.ink, fontWeight: 500 }}>{s.fullName || s.username}</TableCell>
+                      <TableCell align="center" className="tabular" sx={{ color: t.muted }}>{s.dateOfBirth || '—'}</TableCell>
+                    </TableRow>
+                  ))}
+              </TableBody>
+            </Table></TableContainer>
+          )}
+        </Card>
       )}
 
       {view === 'grades' && (
-        <>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 3 }}>
-            <IconButton onClick={() => setView('list')} sx={{ color: 'text.secondary' }}><ArrowBackRounded /></IconButton>
-            <Typography variant="h5" sx={{ color: 'text.primary', fontWeight: 700 }}>Điểm lớp {selectedClass?.classroomName}</Typography>
-          </Box>
-          <Card>
-            {detailLoading ? <Box sx={{ p: 6, textAlign: 'center' }}><CircularProgress sx={{ color: '#6C63FF' }} /></Box> : (
-              <TableContainer><Table>
-                <TableHead><TableRow>
-                  <TableCell sx={{ color: 'text.secondary', fontWeight: 600 }}>Học sinh</TableCell>
-                  <TableCell sx={{ color: 'text.secondary', fontWeight: 600 }}>Miệng</TableCell>
-                  <TableCell sx={{ color: 'text.secondary', fontWeight: 600 }}>15 phút</TableCell>
-                  <TableCell sx={{ color: 'text.secondary', fontWeight: 600 }}>1 tiết</TableCell>
-                  <TableCell sx={{ color: 'text.secondary', fontWeight: 600 }}>Thi</TableCell>
-                  <TableCell sx={{ color: 'text.secondary', fontWeight: 600 }}>Điểm trung bình</TableCell>
-                </TableRow></TableHead>
-                <TableBody>
-                  {grades.length === 0 ? <TableRow><TableCell colSpan={6} align="center" sx={{ py: 6, color: 'text.secondary' }}>Chưa có điểm</TableCell></TableRow> :
-                    grades.map((g, i) => (
-                      <TableRow key={i} hover>
-                        <TableCell sx={{ color: 'text.primary', fontWeight: 500 }}>{g.studentName}</TableCell>
-                        <TableCell sx={{ color: 'text.secondary' }}>{g.oralScore ?? '—'}</TableCell>
-                        <TableCell sx={{ color: 'text.secondary' }}>{g.quiz15Score ?? '—'}</TableCell>
-                        <TableCell sx={{ color: 'text.secondary' }}>{g.midtermScore ?? '—'}</TableCell>
-                        <TableCell sx={{ color: 'text.secondary' }}>{g.finalScore ?? '—'}</TableCell>
-                        <TableCell sx={{ color: g.averageScore >= 5 ? '#4CAF50' : '#FF5252', fontWeight: 700 }}>{g.averageScore != null ? g.averageScore.toFixed(2) : '—'}</TableCell>
-                      </TableRow>
-                    ))}
-                </TableBody>
-              </Table></TableContainer>
-            )}
-          </Card>
-        </>
+        <Card>
+          {detailLoading ? loadingBox : (
+            <TableContainer><Table sx={ruledTable}>
+              <TableHead><TableRow>
+                <TableCell>Học sinh</TableCell>
+                <TableCell align="center">Miệng</TableCell>
+                <TableCell align="center">15 phút</TableCell>
+                <TableCell align="center">1 tiết</TableCell>
+                <TableCell align="center">Thi</TableCell>
+                <TableCell align="center">Điểm TB</TableCell>
+              </TableRow></TableHead>
+              <TableBody>
+                {grades.length === 0 ? <TableRow><TableCell colSpan={6} align="center" sx={{ py: 6, color: t.muted }}>Chưa có điểm</TableCell></TableRow> :
+                  grades.map((g, i) => (
+                    <TableRow key={i} hover>
+                      <TableCell sx={{ color: t.ink, fontWeight: 500 }}>{g.studentName}</TableCell>
+                      <TableCell align="center" className="tabular" sx={{ color: t.ink }}>{g.oralScore ?? '—'}</TableCell>
+                      <TableCell align="center" className="tabular" sx={{ color: t.ink }}>{g.quiz15Score ?? '—'}</TableCell>
+                      <TableCell align="center" className="tabular" sx={{ color: t.ink }}>{g.midtermScore ?? '—'}</TableCell>
+                      <TableCell align="center" className="tabular" sx={{ color: t.ink }}>{g.finalScore ?? '—'}</TableCell>
+                      <TableCell align="center" className="tabular" sx={{ color: gradeColor(g.averageScore, t), fontWeight: 700 }}>
+                        {g.averageScore != null ? g.averageScore.toFixed(2) : '—'}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+              </TableBody>
+            </Table></TableContainer>
+          )}
+        </Card>
       )}
 
       {/* Grade Input Dialog */}
       <Dialog open={gradeDialog.open} onClose={() => setGradeDialog({ open: false })} maxWidth="md" fullWidth>
-        <DialogTitle sx={{ color: 'text.primary' }}>Nhập điểm - {selectedClass?.classroomName}</DialogTitle>
+        <DialogTitle>Nhập điểm — lớp {selectedClass?.classroomName}</DialogTitle>
         <DialogContent>
-          <TableContainer><Table size="small">
+          <TableContainer sx={{ border: `1px solid ${t.border}` }}><Table size="small" sx={ruledTable}>
             <TableHead><TableRow>
-              <TableCell sx={{ color: 'text.secondary' }}>Họ tên</TableCell>
-              <TableCell sx={{ color: 'text.secondary' }}>Miệng</TableCell>
-              <TableCell sx={{ color: 'text.secondary' }}>15 phút</TableCell>
-              <TableCell sx={{ color: 'text.secondary' }}>1 tiết</TableCell>
-              <TableCell sx={{ color: 'text.secondary' }}>Thi</TableCell>
+              <TableCell>Họ tên</TableCell>
+              <TableCell align="center">Miệng</TableCell>
+              <TableCell align="center">15 phút</TableCell>
+              <TableCell align="center">1 tiết</TableCell>
+              <TableCell align="center">Thi</TableCell>
             </TableRow></TableHead>
             <TableBody>
               {gradeInputs.map((g, i) => (
                 <TableRow key={g.studentId}>
-                  <TableCell sx={{ color: 'text.primary' }}>{g.fullName}</TableCell>
+                  <TableCell sx={{ color: t.ink }}>{g.fullName}</TableCell>
                   {['oralScore', 'quiz15Score', 'midtermScore', 'finalScore'].map((f) => (
-                    <TableCell key={f}><TextField size="small" type="number" value={g[f]} onChange={(e) => handleGradeChange(i, f, e.target.value)}
-                      inputProps={{ min: 0, max: 10, step: 0.1 }} sx={{ width: 80 }} /></TableCell>
+                    <TableCell key={f} align="center" sx={{ py: 0.5, px: 1 }}>
+                      <TextField size="small" type="number" value={g[f]} onChange={(e) => handleGradeChange(i, f, e.target.value)}
+                        inputProps={{ min: 0, max: 10, step: 0.1, className: 'tabular' }}
+                        sx={{
+                          width: 72,
+                          '& .MuiOutlinedInput-input': {
+                            py: 0.6, px: 1, textAlign: 'center', fontSize: '0.875rem',
+                            color: g[f] !== '' && Number(g[f]) < 5 ? t.accent : t.ink,
+                          },
+                        }} />
+                    </TableCell>
                   ))}
                 </TableRow>
               ))}
@@ -219,7 +247,7 @@ export default function TeacherClassrooms() {
           </Table></TableContainer>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setGradeDialog({ open: false })} sx={{ color: 'text.secondary' }}>Hủy</Button>
+          <Button onClick={() => setGradeDialog({ open: false })} sx={{ color: t.muted }}>Hủy</Button>
           <Button onClick={handleSaveGrades} variant="contained" startIcon={<SaveRounded />} disabled={saving}>
             {saving ? <CircularProgress size={20} /> : 'Lưu điểm'}
           </Button>
@@ -228,4 +256,3 @@ export default function TeacherClassrooms() {
     </Box>
   );
 }
-

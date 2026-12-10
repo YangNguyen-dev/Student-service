@@ -15,6 +15,14 @@ public interface AdminServiceImp {
     User getUserById(Long userId);
     void deleteUser(Long userId);
     void resetPassword(Long userId);
+    /** Khóa tài khoản. actorUserId = admin đang thao tác (không được tự khóa mình). */
+    void banUser(Long userId, Long actorUserId);
+    void unbanUser(Long userId);
+
+    // ===== Registration Approval =====
+    List<User> getPendingRegistrations();
+    void approveRegistration(Long userId);
+    void rejectRegistration(Long userId, String reason);
 
     // ===== Student Management =====
     List<Student> getAllStudents();

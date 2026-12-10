@@ -14,6 +14,8 @@ import jakarta.validation.Valid;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -56,6 +58,41 @@ public class AdminController {
     public ApiResponse<String> resetPassword(@PathVariable Long userId) {
         adminService.resetPassword(userId);
         return ApiResponse.<String>builder().data("Reset mật khẩu thành công (mật khẩu mới: 123456)").build();
+    }
+
+    @PutMapping("/users/{userId}/ban")
+    public ApiResponse<String> banUser(@PathVariable Long userId, @AuthenticationPrincipal Jwt jwt) {
+        adminService.banUser(userId, Long.valueOf(jwt.getSubject()));
+        return ApiResponse.<String>builder().data("Đã khóa tài khoản").build();
+    }
+
+    @PutMapping("/users/{userId}/unban")
+    public ApiResponse<String> unbanUser(@PathVariable Long userId) {
+        adminService.unbanUser(userId);
+        return ApiResponse.<String>builder().data("Đã mở khóa tài khoản").build();
+    }
+
+    // ========== DUYỆT ĐĂNG KÝ ==========
+
+    @GetMapping("/registrations/pending")
+    public List<UserResponse> getPendingRegistrations() {
+        return adminService.getPendingRegistrations().stream()
+                .map(this::mapUserToResponse)
+                .collect(Collectors.toList());
+    }
+
+    @PutMapping("/registrations/{userId}/approve")
+    public ApiResponse<String> approveRegistration(@PathVariable Long userId) {
+        adminService.approveRegistration(userId);
+        return ApiResponse.<String>builder().data("Đã duyệt đăng ký").build();
+    }
+
+    @PutMapping("/registrations/{userId}/reject")
+    public ApiResponse<String> rejectRegistration(@PathVariable Long userId,
+                                                   @RequestBody(required = false) java.util.Map<String, String> body) {
+        String reason = body != null ? body.get("reason") : null;
+        adminService.rejectRegistration(userId, reason);
+        return ApiResponse.<String>builder().data("Đã từ chối đăng ký").build();
     }
 
     // ========== QUẢN LÝ HỌC SINH ==========
@@ -325,7 +362,11 @@ public class AdminController {
                 .userId(user.getUserId())
                 .username(user.getUsername())
                 .email(user.getEmail())
+                .fullName(user.getFullName())
                 .roles(roles)
+                .isBanned(user.getIsBanned())
+                .status(user.getStatus())
+                .requestedRole(user.getRequestedRole())
                 .build();
     }
 }

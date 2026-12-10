@@ -110,5 +110,7 @@ public interface UserMapper {
     @Mapping(target = "academicYearName", source = "academicYear.name")
     @Mapping(target = "startDate", expression = "java(semester.getStartDate() != null ? semester.getStartDate().toString() : null)")
     @Mapping(target = "endDate", expression = "java(semester.getEndDate() != null ? semester.getEndDate().toString() : null)")
+    @Mapping(target = "gradeLockDate", expression = "java(semester.getGradeLockDate() != null ? semester.getGradeLockDate().toString() : null)")
+    @Mapping(target = "isGradeLocked", expression = "java(semester.getGradeLockDate() != null && !java.time.LocalDate.now().isBefore(semester.getGradeLockDate()))")
     SemesterResponse toSemesterResponse(Semester semester);
 }

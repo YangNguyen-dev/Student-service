@@ -6,9 +6,11 @@ import com.example.student_service.dtos.request.ScheduleRequest;
 import com.example.student_service.dtos.request.SemesterRequest;
 import com.example.student_service.dtos.request.SubjectRequest;
 import com.example.student_service.entities.*;
+import com.example.student_service.enums.Roles;
 import com.example.student_service.exception.ApiException;
 import com.example.student_service.exception.ErrorCode;
 import com.example.student_service.repositories.*;
+import com.example.student_service.services.notification.NotificationServiceImp;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
@@ -40,6 +42,15 @@ public class AdminService implements AdminServiceImp {
     SemesterRepository semesterRepository;
     PasswordEncoder passwordEncoder;
     GradeRepository gradeRepository;
+    RoleRepository roleRepository;
+    NotificationServiceImp notificationService;
+    NotificationRepository notificationRepository;
+    ConductRepository conductRepository;
+
+    /** Chuỗi ngày rỗng/null từ form → null; tránh LocalDate.parse("") ném lỗi 500. */
+    private static LocalDate parseDate(String value) {
+        return value != null && !value.isBlank() ? LocalDate.parse(value.trim()) : null;
+    }
 
     // ===== Quản lý người dùng =====
 
@@ -60,7 +71,12 @@ public class AdminService implements AdminServiceImp {
         if (!userRepository.existsById(userId)) {
             throw new ApiException(ErrorCode.USER_NOT_FOUND);
         }
-        studentRepository.findByUser_UserId(userId).ifPresent(studentRepository::delete);
+        // Xóa dữ liệu phụ thuộc trước — bảng do Hibernate tạo không có ON DELETE CASCADE
+        notificationRepository.deleteAllForUser(userId);
+        studentRepository.findByUser_UserId(userId).ifPresent(student -> {
+            conductRepository.deleteAllForStudent(student.getId());
+            studentRepository.delete(student);
+        });
         teacherRepository.findByUser_UserId(userId).ifPresent(teacherRepository::delete);
         userRepository.deleteById(userId);
     }
@@ -72,6 +88,109 @@ public class AdminService implements AdminServiceImp {
                 .orElseThrow(() -> new ApiException(ErrorCode.USER_NOT_FOUND));
         user.setPasswordHash(passwordEncoder.encode("123456"));
         userRepository.save(user);
+    }
+
+    @Override
+    @Transactional
+    public void banUser(Long userId, Long actorUserId) {
+        if (userId.equals(actorUserId)) {
+            throw new ApiException(ErrorCode.CANNOT_BAN_SELF);
+        }
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ApiException(ErrorCode.USER_NOT_FOUND));
+        // Không cho khóa quản trị viên — tránh tình trạng không còn ai mở khóa được
+        boolean isAdmin = user.getUserRoles().stream()
+                .anyMatch(ur -> ur.getRole() != null && ur.getRole().getName() == Roles.ADMIN);
+        if (isAdmin) {
+            throw new ApiException(ErrorCode.CANNOT_BAN_ADMIN);
+        }
+        user.setIsBanned(true);
+        userRepository.save(user);
+        notificationService.create(user, "Tài khoản bị khóa",
+                "Tài khoản của bạn đã bị quản trị viên khóa. Liên hệ bộ phận hỗ trợ để biết thêm chi tiết.",
+                "ACCOUNT_BANNED", null);
+    }
+
+    @Override
+    @Transactional
+    public void unbanUser(Long userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ApiException(ErrorCode.USER_NOT_FOUND));
+        user.setIsBanned(false);
+        userRepository.save(user);
+        notificationService.create(user, "Tài khoản được mở khóa",
+                "Tài khoản của bạn đã được mở khóa và có thể sử dụng lại.",
+                "ACCOUNT_UNBANNED", null);
+    }
+
+    // ===== Duyệt đăng ký =====
+
+    @Override
+    public List<User> getPendingRegistrations() {
+        return userRepository.findByStatus("PENDING");
+    }
+
+    @Override
+    @Transactional
+    public void approveRegistration(Long userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ApiException(ErrorCode.USER_NOT_FOUND));
+        if (!"PENDING".equals(user.getStatus())) {
+            throw new ApiException(ErrorCode.REGISTRATION_ALREADY_PROCESSED);
+        }
+
+        Roles roleName;
+        try {
+            roleName = Roles.valueOf(user.getRequestedRole() == null ? "STUDENT" : user.getRequestedRole());
+        } catch (IllegalArgumentException e) {
+            roleName = Roles.STUDENT;
+        }
+
+        final Roles finalRole = roleName;
+        Role role = roleRepository.findByName(finalRole)
+                .orElseGet(() -> roleRepository.save(Role.builder().name(finalRole).build()));
+
+        UserRole userRole = UserRole.builder().user(user).role(role).build();
+        user.getUserRoles().add(userRole);
+        user.setStatus("APPROVED");
+        userRepository.save(user);
+
+        // Tạo bản ghi Student / Teacher tương ứng
+        if (finalRole == Roles.STUDENT && studentRepository.findByUser_UserId(userId).isEmpty()) {
+            studentRepository.save(Student.builder()
+                    .user(user)
+                    .studentCode("STU" + user.getUserId())
+                    .build());
+        } else if (finalRole == Roles.TEACHER && teacherRepository.findByUser_UserId(userId).isEmpty()) {
+            teacherRepository.save(Teacher.builder()
+                    .user(user)
+                    .teacherCode("TCH" + user.getUserId())
+                    .build());
+        }
+
+        notificationService.create(user, "Tài khoản được duyệt",
+                "Chúc mừng! Đăng ký của bạn đã được duyệt. Bạn có thể đăng nhập ngay.",
+                "REGISTER_APPROVED", "/dashboard");
+    }
+
+    @Override
+    @Transactional
+    public void rejectRegistration(Long userId, String reason) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ApiException(ErrorCode.USER_NOT_FOUND));
+        if (!"PENDING".equals(user.getStatus())) {
+            throw new ApiException(ErrorCode.REGISTRATION_ALREADY_PROCESSED);
+        }
+        String trimmed = reason != null && !reason.isBlank() ? reason.trim() : null;
+        if (trimmed != null && trimmed.length() > 500) trimmed = trimmed.substring(0, 500);
+        user.setStatus("REJECTED");
+        // Lưu lý do trên user: người bị từ chối không đăng nhập được để đọc thông báo,
+        // nên lý do được trả về trong lỗi đăng nhập (xem AuthenticationService.assertCanSignIn)
+        user.setRejectionReason(trimmed);
+        userRepository.save(user);
+        notificationService.create(user, "Đăng ký bị từ chối",
+                trimmed != null ? trimmed : "Đăng ký của bạn đã bị từ chối.",
+                "REGISTER_REJECTED", null);
     }
 
     // ===== Quản lý học sinh =====
@@ -443,8 +562,8 @@ public class AdminService implements AdminServiceImp {
         if (academicYearRepository.findByName(request.getName()).isPresent()) {
             throw new ApiException(ErrorCode.ACADEMIC_YEAR_EXISTS);
         }
-        LocalDate startDate = request.getStartDate() != null ? LocalDate.parse(request.getStartDate()) : null;
-        LocalDate endDate = request.getEndDate() != null ? LocalDate.parse(request.getEndDate()) : null;
+        LocalDate startDate = parseDate(request.getStartDate());
+        LocalDate endDate = parseDate(request.getEndDate());
 
         AcademicYear ay = AcademicYear.builder()
                 .name(request.getName())
@@ -487,8 +606,8 @@ public class AdminService implements AdminServiceImp {
     public AcademicYear updateAcademicYear(Long id, AcademicYearRequest request) {
         AcademicYear ay = getAcademicYearById(id);
         ay.setName(request.getName());
-        ay.setStartDate(request.getStartDate() != null ? LocalDate.parse(request.getStartDate()) : null);
-        ay.setEndDate(request.getEndDate() != null ? LocalDate.parse(request.getEndDate()) : null);
+        ay.setStartDate(parseDate(request.getStartDate()));
+        ay.setEndDate(parseDate(request.getEndDate()));
         return academicYearRepository.save(ay);
     }
 
@@ -529,8 +648,9 @@ public class AdminService implements AdminServiceImp {
         Semester semester = Semester.builder()
                 .name(request.getName())
                 .academicYear(ay)
-                .startDate(request.getStartDate() != null ? LocalDate.parse(request.getStartDate()) : null)
-                .endDate(request.getEndDate() != null ? LocalDate.parse(request.getEndDate()) : null)
+                .startDate(parseDate(request.getStartDate()))
+                .endDate(parseDate(request.getEndDate()))
+                .gradeLockDate(parseDate(request.getGradeLockDate()))
                 .isCurrent(false)
                 .build();
         return semesterRepository.save(semester);
@@ -549,8 +669,9 @@ public class AdminService implements AdminServiceImp {
                 });
         semester.setName(request.getName());
         semester.setAcademicYear(ay);
-        semester.setStartDate(request.getStartDate() != null ? LocalDate.parse(request.getStartDate()) : null);
-        semester.setEndDate(request.getEndDate() != null ? LocalDate.parse(request.getEndDate()) : null);
+        semester.setStartDate(parseDate(request.getStartDate()));
+        semester.setEndDate(parseDate(request.getEndDate()));
+        semester.setGradeLockDate(parseDate(request.getGradeLockDate()));
         return semesterRepository.save(semester);
     }
 

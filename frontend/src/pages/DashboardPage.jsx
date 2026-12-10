@@ -1,54 +1,38 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
-import { useThemeMode } from '../context/ThemeContext';
 import {
-  Box, Typography, Grid, Card, CardContent, Avatar, Chip, useTheme,
-  CircularProgress, Skeleton, Tooltip, LinearProgress, Divider,
+  Box, Typography, Grid, Avatar, Skeleton,
+  Table, TableHead, TableBody, TableRow, TableCell,
 } from '@mui/material';
 import {
   PeopleRounded, SchoolRounded, PersonRounded, ClassRounded, BookRounded,
-  GradeRounded, ScheduleRounded, HomeRounded, ArrowForwardRounded,
-  TrendingUpRounded, AutoAwesomeRounded, AccessTimeRounded, CalendarMonthRounded,
-  EmailRounded, CakeRounded, BadgeRounded, WcRounded, EmojiEventsRounded,
-  StarRounded, MenuBookRounded,
+  GradeRounded, ScheduleRounded, HomeRounded, ChevronRightRounded,
+  TrendingUpRounded,
 } from '@mui/icons-material';
 import { studentService } from '../services/studentService';
 import { teacherService } from '../services/teacherService';
 import { adminService } from '../services/adminService';
+import { useTokens, gradeColor } from '../theme/tokens';
+import { PageHeader, Section, Stat, EmptyState, Tag } from '../components/ui';
 
 /* ───── helpers ───── */
-const SUBJECT_COLORS = [
-  '#6C63FF', '#FF6584', '#10B981', '#F59E0B',
-  '#06B6D4', '#8B5CF6', '#EC4899', '#EF4444',
-  '#14B8A6', '#F97316', '#3B82F6',
-];
-const getSubjectColor = (name) => {
-  if (!name) return '#6B7280';
-  let h = 0;
-  for (let i = 0; i < name.length; i++) h = name.charCodeAt(i) + ((h << 5) - h);
-  return SUBJECT_COLORS[Math.abs(h) % SUBJECT_COLORS.length];
-};
-
-const getGradeColor = (s) => {
-  if (s >= 8) return '#10B981';
-  if (s >= 6.5) return '#6C63FF';
-  if (s >= 5) return '#F59E0B';
-  return '#EF4444';
-};
 const getGradeLabel = (s) => {
   if (s >= 8) return 'Giỏi';
   if (s >= 6.5) return 'Khá';
-  if (s >= 5) return 'Trung Bình';
+  if (s >= 5) return 'Trung bình';
   return 'Yếu';
+};
+/** Tone (khóa token) theo điểm — cùng ngưỡng với gradeColor. */
+const getGradeTone = (s) => {
+  if (s >= 8) return 'success';
+  if (s >= 6.5) return 'primary';
+  if (s >= 5) return 'warning';
+  return 'accent';
 };
 
 const DAYS_MAP = {
   1: 'MONDAY', 2: 'TUESDAY', 3: 'WEDNESDAY', 4: 'THURSDAY', 5: 'FRIDAY', 6: 'SATURDAY',
-};
-const DAY_LABELS = {
-  MONDAY: 'Thứ 2', TUESDAY: 'Thứ 3', WEDNESDAY: 'Thứ 4',
-  THURSDAY: 'Thứ 5', FRIDAY: 'Thứ 6', SATURDAY: 'Thứ 7',
 };
 const PERIOD_TIMES = {
   1: '7:00 – 7:45', 2: '7:55 – 8:40', 3: '9:00 – 9:45',
@@ -56,42 +40,146 @@ const PERIOD_TIMES = {
 };
 const getCurrentDay = () => DAYS_MAP[new Date().getDay()] || null;
 
+const WEEKDAY_NAMES = ['Chủ nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
+/** "Thứ Ba, 8/12/2026" */
+const formatToday = () => {
+  const d = new Date();
+  return `${WEEKDAY_NAMES[d.getDay()]}, ${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}`;
+};
+
 const formatDate = (d) => {
   if (!d) return '—';
   const p = d.split('-');
   return p.length === 3 ? `${p[2]}/${p[1]}/${p[0]}` : d;
 };
 
-/* ───── Circular Progress with Label ───── */
-function CircularGrade({ value, size = 70, thickness = 4, color }) {
+/* ───── Khối trình bày dùng chung trong trang ───── */
+
+/** Danh sách thông tin dạng "nhãn — giá trị", kẻ dòng mảnh. */
+function InfoList({ rows }) {
+  const t = useTokens();
   return (
-    <Box sx={{ position: 'relative', display: 'inline-flex' }}>
-      {/* Background ring */}
-      <CircularProgress
-        variant="determinate" value={100} size={size} thickness={thickness}
-        sx={{ color: `${color}20`, position: 'absolute' }}
-      />
-      {/* Foreground ring */}
-      <CircularProgress
-        variant="determinate" value={Math.min(value * 10, 100)} size={size} thickness={thickness}
-        sx={{ color, transition: 'all 1s ease-out' }}
-      />
-      <Box sx={{
-        position: 'absolute', inset: 0, display: 'flex',
-        alignItems: 'center', justifyContent: 'center',
-      }}>
-        <Typography sx={{ fontWeight: 800, fontSize: size * 0.22, color }}>
-          {value.toFixed(1)}
-        </Typography>
-      </Box>
+    <Box component="dl" sx={{ m: 0 }}>
+      {rows.map((row, i) => (
+        <Box key={i} sx={{
+          display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 2, py: 1,
+          borderBottom: i < rows.length - 1 ? `1px solid ${t.border}` : 'none',
+        }}>
+          <Typography component="dt" variant="body2" sx={{ color: t.muted, flexShrink: 0 }}>
+            {row.label}
+          </Typography>
+          <Typography component="dd" variant="body2" sx={{
+            m: 0, color: t.ink, fontWeight: 500, textAlign: 'right', minWidth: 0,
+            overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+          }}>
+            {row.value || '—'}
+          </Typography>
+        </Box>
+      ))}
     </Box>
+  );
+}
+
+/** Khối hồ sơ: avatar chữ cái + tên + danh sách thông tin. */
+function ProfileSection({ title, avatarUrl, name, caption, rows }) {
+  const t = useTokens();
+  return (
+    <Section title={title} sx={{ height: '100%' }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 2 }}>
+        <Avatar src={avatarUrl} sx={{
+          width: 52, height: 52, bgcolor: t.primarySoft, color: t.primary,
+          fontWeight: 600, fontSize: '1.25rem',
+        }}>
+          {(name || '?')[0]}
+        </Avatar>
+        <Box sx={{ minWidth: 0 }}>
+          <Typography variant="h6" sx={{ color: t.ink, fontSize: '1.05rem', lineHeight: 1.3 }}>
+            {name}
+          </Typography>
+          {caption && <Typography variant="caption" sx={{ color: t.muted }}>{caption}</Typography>}
+        </Box>
+      </Box>
+      <InfoList rows={rows} />
+    </Section>
+  );
+}
+
+/** Lịch hôm nay: mỗi tiết một dòng — "Tiết n" | nội dung | giờ. */
+function TodaySchedule({ title, today, items, sundayText, emptyText, showClass = false }) {
+  const t = useTokens();
+  return (
+    <Section title={title} noPadding sx={{ mb: 2.5 }}>
+      {today === null ? (
+        <EmptyState title="Hôm nay là Chủ nhật" hint={sundayText} sx={{ py: 4 }} />
+      ) : items.length === 0 ? (
+        <EmptyState title={emptyText} sx={{ py: 4 }} />
+      ) : (
+        items.map((s, i) => {
+          const isCeremony = s.scheduleType === 'CEREMONY';
+          const isHomeroom = s.scheduleType === 'HOMEROOM';
+          const isSpecial = isCeremony || isHomeroom;
+          const subjectLabel = isCeremony ? 'Chào cờ' : isHomeroom ? 'Sinh hoạt lớp' : s.subject;
+          return (
+            <Box key={i} sx={{
+              display: 'flex', alignItems: 'baseline', gap: 1.5, px: 2.5, py: 1.25,
+              borderBottom: i < items.length - 1 ? `1px solid ${t.border}` : 'none',
+            }}>
+              <Typography className="tabular" variant="caption" sx={{
+                color: t.muted, fontWeight: 600, minWidth: 44, textTransform: 'uppercase', letterSpacing: '0.04em',
+              }}>
+                Tiết {s.period}
+              </Typography>
+              <Box sx={{ flex: 1, minWidth: 0 }}>
+                <Typography variant="body2" sx={{
+                  fontWeight: 500, color: isSpecial ? t.muted : t.ink,
+                  fontStyle: isSpecial ? 'italic' : 'normal',
+                  overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+                }}>
+                  {subjectLabel}
+                </Typography>
+                <Typography className="tabular" variant="caption" sx={{ color: t.faint }}>
+                  {showClass ? `${s.classroomName} · ${PERIOD_TIMES[s.period] || ''}` : PERIOD_TIMES[s.period]}
+                </Typography>
+              </Box>
+            </Box>
+          );
+        })
+      )}
+    </Section>
+  );
+}
+
+/** Danh sách liên kết nhanh — dòng kẻ, hover đổi nền nhẹ. */
+function QuickLinks({ items, navigate }) {
+  const t = useTokens();
+  return (
+    <Section title="Truy cập nhanh" noPadding>
+      {items.map((item, i) => (
+        <Box key={i} role="button" tabIndex={0}
+          onClick={() => navigate(item.path)}
+          onKeyDown={(e) => { if (e.key === 'Enter') navigate(item.path); }}
+          sx={{
+            display: 'flex', alignItems: 'center', gap: 1.5, px: 2.5, py: 1.25, cursor: 'pointer',
+            borderBottom: i < items.length - 1 ? `1px solid ${t.border}` : 'none',
+            '&:hover': { bgcolor: t.subtle },
+            '& .MuiSvgIcon-root': { fontSize: 18 },
+          }}>
+          <Box sx={{ color: t.muted, display: 'flex' }}>{item.icon}</Box>
+          <Typography variant="body2" sx={{ color: t.ink, fontWeight: 500, flex: 1 }}>
+            {item.label}
+          </Typography>
+          <ChevronRightRounded sx={{ color: t.faint }} />
+        </Box>
+      ))}
+    </Section>
   );
 }
 
 /* ═══════════════════════════════════════════════════════
    STUDENT DASHBOARD
    ═══════════════════════════════════════════════════════ */
-function StudentDashboard({ user, isDark, navigate }) {
+function StudentDashboard({ user, navigate }) {
+  const t = useTokens();
   const [profile, setProfile] = useState(null);
   const [grades, setGrades] = useState([]);
   const [schedule, setSchedule] = useState([]);
@@ -106,7 +194,7 @@ function StudentDashboard({ user, isDark, navigate }) {
           studentService.getSchedule(),
         ]);
         setProfile(p); setGrades(g); setSchedule(s);
-      } catch (e) { /* silent */ }
+      } catch { /* silent */ }
       finally { setLoading(false); }
     })();
   }, []);
@@ -119,6 +207,10 @@ function StudentDashboard({ user, isDark, navigate }) {
   const totalAvg = grades.length > 0
     ? grades.reduce((s, g) => s + (g.averageScore || 0), 0) / grades.length : 0;
   const excellentCount = grades.filter(g => g.averageScore >= 8).length;
+  const goodCount = grades.filter(g => g.averageScore >= 6.5 && g.averageScore < 8).length;
+  const highest = grades.length > 0
+    ? grades.reduce((max, g) => (g.averageScore || 0) > (max.averageScore || 0) ? g : max, grades[0])
+    : null;
 
   const avatarUrl = profile?.avatarUrl
     ? `http://localhost:8080${profile.avatarUrl}`
@@ -126,287 +218,126 @@ function StudentDashboard({ user, isDark, navigate }) {
 
   if (loading) return <DashboardSkeleton />;
 
+  const name = profile?.fullName || user?.fullName;
+
   return (
-    <Grid container spacing={2.5} sx={{ animation: 'fade-in-up 0.5s ease-out' }}>
+    <Box>
+      <PageHeader
+        overline={`${formatToday()} · Học sinh`}
+        title={`Chào ${name || 'em'}`}
+        subtitle={[
+          profile?.classroomName ? `Lớp ${profile.classroomName}` : 'Chưa phân lớp',
+          profile?.studentCode ? `Mã HS ${profile.studentCode}` : null,
+        ].filter(Boolean).join(' · ')}
+      />
 
-      {/* ── LEFT: Profile Card ── */}
-      <Grid size={{ xs: 12, md: 3 }}>
-        <Card sx={{
-          borderRadius: 4, overflow: 'hidden', height: '100%',
-          background: isDark
-            ? 'linear-gradient(180deg, #1E2235 0%, #1A1D2E 100%)'
-            : 'linear-gradient(180deg, #F8F9FF 0%, #FFFFFF 100%)',
-        }}>
-          {/* Gradient header strip */}
-          <Box sx={{
-            height: 80,
-            background: 'linear-gradient(135deg, #6C63FF 0%, #8B5CF6 50%, #A78BFA 100%)',
-            position: 'relative',
-          }} />
-          <CardContent sx={{ textAlign: 'center', mt: -5, px: 2.5, pb: 3 }}>
-            <Avatar
-              src={avatarUrl}
-              sx={{
-                width: 80, height: 80, mx: 'auto', mb: 1.5,
-                border: isDark ? '4px solid #1A1D2E' : '4px solid #fff',
-                boxShadow: '0 4px 20px rgba(108,99,255,0.3)',
-                fontSize: '2rem', bgcolor: '#6C63FF',
-              }}
-            >
-              {(profile?.fullName || user?.fullName || '?')[0]}
-            </Avatar>
-            <Typography variant="h6" sx={{ fontWeight: 800, color: 'text.primary', mb: 0.3, fontSize: '1rem' }}>
-              {profile?.fullName || user?.fullName}
-            </Typography>
-            <Chip label={profile?.classroomName || 'Chưa phân lớp'} size="small"
-              sx={{ bgcolor: '#6C63FF18', color: '#6C63FF', fontWeight: 700, mb: 2 }} />
-
-            <Divider sx={{ my: 1.5 }} />
-
-            {/* Info rows */}
-            {[
-              { icon: <BadgeRounded />, label: 'Mã HS', value: profile?.studentCode },
-              { icon: <EmailRounded />, label: 'Email', value: profile?.email },
-              { icon: <CakeRounded />, label: 'Sinh nhật', value: formatDate(profile?.dateOfBirth) },
-              { icon: <WcRounded />, label: 'Giới tính', value: profile?.gender === 'MALE' ? 'Nam' : profile?.gender === 'FEMALE' ? 'Nữ' : '—' },
-            ].map((row, i) => (
-              <Box key={i} sx={{
-                display: 'flex', alignItems: 'center', gap: 1.2, py: 1,
-                borderBottom: i < 3 ? '1px solid' : 'none',
-                borderColor: 'divider',
-              }}>
-                <Avatar sx={{ width: 32, height: 32, bgcolor: '#6C63FF12', color: '#6C63FF' }}>
-                  {row.icon}
-                </Avatar>
-                <Box sx={{ textAlign: 'left', minWidth: 0, flex: 1 }}>
-                  <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: '0.65rem', fontWeight: 600 }}>
-                    {row.label}
-                  </Typography>
-                  <Typography variant="body2" sx={{
-                    color: 'text.primary', fontWeight: 600, fontSize: '0.8rem',
-                    overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-                  }}>
-                    {row.value || '—'}
-                  </Typography>
-                </Box>
-              </Box>
-            ))}
-          </CardContent>
-        </Card>
-      </Grid>
-
-      {/* ── CENTER: Grades ── */}
-      <Grid size={{ xs: 12, md: 6 }}>
-        {/* Overall stats bar */}
-        <Card sx={{ borderRadius: 4, mb: 2.5, overflow: 'hidden', position: 'relative' }}>
-          <Box sx={{
-            position: 'absolute', top: 0, left: 0, right: 0, height: 3,
-            background: 'linear-gradient(90deg, #6C63FF, #EC4899, #F59E0B, #10B981)',
-          }} />
-          <CardContent sx={{ display: 'flex', alignItems: 'center', gap: 3, py: 2, px: 3 }}>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-              <CircularGrade value={totalAvg} size={56} thickness={5} color={getGradeColor(totalAvg)} />
-              <Box>
-                <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600, fontSize: '0.65rem' }}>
-                  ĐIỂM TRUNG BÌNH
-                </Typography>
-                <Typography variant="h6" sx={{ fontWeight: 800, color: 'text.primary', lineHeight: 1 }}>
-                  {totalAvg.toFixed(2)}
-                </Typography>
-              </Box>
-            </Box>
-            <Divider orientation="vertical" flexItem />
-            <Box sx={{ display: 'flex', gap: 3, flex: 1 }}>
-              <Box sx={{ textAlign: 'center' }}>
-                <Typography variant="h5" sx={{ fontWeight: 800, color: '#10B981' }}>{excellentCount}</Typography>
-                <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600, fontSize: '0.6rem' }}>MÔN GIỎI</Typography>
-              </Box>
-              <Box sx={{ textAlign: 'center' }}>
-                <Typography variant="h5" sx={{ fontWeight: 800, color: '#8B5CF6' }}>{grades.filter(g => g.averageScore >= 6.5 && g.averageScore < 8).length}</Typography>
-                <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600, fontSize: '0.6rem' }}>MÔN KHÁ</Typography>
-              </Box>
-              <Box sx={{ textAlign: 'center' }}>
-                <Typography variant="h5" sx={{ fontWeight: 800, color: '#6C63FF' }}>{grades.length}</Typography>
-                <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600, fontSize: '0.6rem' }}>TỔNG MÔN</Typography>
-              </Box>
-            </Box>
-            <Divider orientation="vertical" flexItem />
-            <Box sx={{ minWidth: 140 }}>
-              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 0.5 }}>
-                <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600, fontSize: '0.6rem' }}>
-                  XẾP LOẠI
-                </Typography>
-                <Chip
-                  label={getGradeLabel(totalAvg)}
-                  size="small"
-                  sx={{
-                    height: 20, fontSize: '0.6rem', fontWeight: 800,
-                    bgcolor: `${getGradeColor(totalAvg)}18`,
-                    color: getGradeColor(totalAvg),
-                    border: `1px solid ${getGradeColor(totalAvg)}30`,
-                  }}
-                />
-              </Box>
-              <LinearProgress
-                variant="determinate"
-                value={Math.min(totalAvg * 10, 100)}
-                sx={{
-                  height: 6, borderRadius: 3,
-                  backgroundColor: `${getGradeColor(totalAvg)}15`,
-                  '& .MuiLinearProgress-bar': {
-                    backgroundColor: getGradeColor(totalAvg),
-                    borderRadius: 3,
-                  },
-                }}
-              />
-              {grades.length > 0 && (() => {
-                const highest = grades.reduce((max, g) => (g.averageScore || 0) > (max.averageScore || 0) ? g : max, grades[0]);
-                return (
-                  <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: '0.58rem', mt: 0.5, display: 'block' }}>
-                    🏆 Cao nhất: <strong style={{ color: getGradeColor(highest.averageScore) }}>{highest.averageScore?.toFixed(1)}</strong> ({highest.subjectName})
-                  </Typography>
-                );
-              })()}
-            </Box>
-          </CardContent>
-        </Card>
-
-        {/* Subject grade cards */}
-        <Typography variant="subtitle2" sx={{ color: 'text.secondary', fontWeight: 700, mb: 1.5, textTransform: 'uppercase', fontSize: '0.7rem', letterSpacing: '0.08em' }}>
-          📊 Bảng điểm theo môn
-        </Typography>
-        <Grid container spacing={2}>
-          {grades.map((g, i) => {
-            const color = getGradeColor(g.averageScore);
-            const subColor = getSubjectColor(g.subjectName);
-            return (
-              <Grid size={{ xs: 6, sm: 4 }} key={i}>
-                <Card sx={{
-                  borderRadius: 3, textAlign: 'center', py: 2, px: 1.5,
-                  transition: 'all 0.3s ease',
-                  animation: `fade-in-up 0.4s ease-out ${0.1 + i * 0.05}s both`,
-                  cursor: 'pointer',
-                  '&:hover': { transform: 'translateY(-4px)', boxShadow: `0 8px 25px ${subColor}20` },
-                }}
-                  onClick={() => navigate('/student/grades')}
-                >
-                  <CircularGrade value={g.averageScore || 0} size={64} thickness={4.5} color={color} />
-                  <Typography sx={{
-                    mt: 1.2, fontWeight: 700, fontSize: '0.82rem', color: 'text.primary',
-                    overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-                  }}>
-                    {g.subjectName}
-                  </Typography>
-                  <Chip label={getGradeLabel(g.averageScore)} size="small" sx={{
-                    mt: 0.5, height: 20, fontSize: '0.6rem', fontWeight: 700,
-                    bgcolor: `${color}15`, color,
-                  }} />
-                </Card>
-              </Grid>
-            );
-          })}
+      {/* Số liệu tổng */}
+      <Grid container spacing={2} sx={{ mb: 2.5 }}>
+        <Grid size={{ xs: 6, md: 3 }}>
+          <Stat
+            label="Điểm trung bình"
+            value={grades.length > 0 ? totalAvg.toFixed(2) : '—'}
+            tone={grades.length > 0 ? getGradeTone(totalAvg) : 'ink'}
+            note={grades.length > 0 ? `Xếp loại: ${getGradeLabel(totalAvg)}` : 'Chưa có điểm'}
+          />
+        </Grid>
+        <Grid size={{ xs: 6, md: 3 }}>
+          <Stat label="Môn Giỏi" value={excellentCount} note="Điểm TB từ 8,0" />
+        </Grid>
+        <Grid size={{ xs: 6, md: 3 }}>
+          <Stat label="Môn Khá" value={goodCount} note="Điểm TB từ 6,5 đến dưới 8,0" />
+        </Grid>
+        <Grid size={{ xs: 6, md: 3 }}>
+          <Stat
+            label="Tổng số môn"
+            value={grades.length}
+            note={highest ? `Cao nhất: ${highest.averageScore?.toFixed(1)} (${highest.subjectName})` : undefined}
+          />
         </Grid>
       </Grid>
 
-      {/* ── RIGHT: Today's Schedule + Quick Links ── */}
-      <Grid size={{ xs: 12, md: 3 }}>
-        {/* Today's Timetable */}
-        <Card sx={{ borderRadius: 4, mb: 2.5 }}>
-          <CardContent sx={{ px: 2.5, py: 2 }}>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
-              <CalendarMonthRounded sx={{ color: '#6C63FF', fontSize: 20 }} />
-              <Typography variant="subtitle2" sx={{ fontWeight: 800, color: 'text.primary', fontSize: '0.85rem' }}>
-                Lịch học hôm nay
-              </Typography>
-            </Box>
-            {today === null ? (
-              <Box sx={{ textAlign: 'center', py: 3 }}>
-                <Typography sx={{ fontSize: '2rem' }}>🎉</Typography>
-                <Typography variant="body2" sx={{ color: 'text.secondary', fontWeight: 600 }}>
-                  Hôm nay là Chủ nhật!
-                </Typography>
-              </Box>
-            ) : todaySchedule.length === 0 ? (
-              <Box sx={{ textAlign: 'center', py: 3 }}>
-                <Typography sx={{ fontSize: '2rem' }}>📭</Typography>
-                <Typography variant="body2" sx={{ color: 'text.secondary', fontWeight: 600 }}>
-                  Không có tiết học
-                </Typography>
-              </Box>
-            ) : (
-              todaySchedule.map((s, i) => {
-                const isCeremony = s.scheduleType === 'CEREMONY';
-                const isHomeroom = s.scheduleType === 'HOMEROOM';
-                const isSpecial = isCeremony || isHomeroom;
-                const subjectLabel = isCeremony ? '🚩 Chào cờ' : isHomeroom ? '🏠 Sinh hoạt' : s.subject;
-                const dotColor = isCeremony ? '#EF4444' : isHomeroom ? '#F59E0B' : getSubjectColor(s.subject);
-                return (
-                  <Box key={i} sx={{
-                    display: 'flex', alignItems: 'center', gap: 1.5, py: 1.2,
-                    borderBottom: i < todaySchedule.length - 1 ? '1px solid' : 'none',
-                    borderColor: 'divider',
-                    animation: `fade-in-up 0.3s ease-out ${0.1 + i * 0.08}s both`,
-                  }}>
-                    <Box sx={{
-                      minWidth: 36, height: 36, borderRadius: 2, bgcolor: `${dotColor}15`,
-                      display: 'flex', alignItems: 'center', justifyContent: 'center',
-                      color: dotColor, fontWeight: 800, fontSize: '0.75rem',
-                    }}>
-                      T{s.period}
-                    </Box>
-                    <Box sx={{ flex: 1, minWidth: 0 }}>
-                      <Typography sx={{
-                        fontWeight: 700, fontSize: '0.8rem', color: isSpecial ? dotColor : 'text.primary',
-                        overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-                      }}>
-                        {subjectLabel}
-                      </Typography>
-                      <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: '0.65rem' }}>
-                        {PERIOD_TIMES[s.period]}
-                      </Typography>
-                    </Box>
-                  </Box>
-                );
-              })
-            )}
-          </CardContent>
-        </Card>
+      <Grid container spacing={2.5}>
+        {/* ── LEFT: Hồ sơ ── */}
+        <Grid size={{ xs: 12, md: 3 }}>
+          <ProfileSection
+            title="Hồ sơ học sinh"
+            avatarUrl={avatarUrl}
+            name={name}
+            caption={profile?.classroomName || 'Chưa phân lớp'}
+            rows={[
+              { label: 'Mã HS', value: profile?.studentCode },
+              { label: 'Email', value: profile?.email },
+              { label: 'Ngày sinh', value: formatDate(profile?.dateOfBirth) },
+              { label: 'Giới tính', value: profile?.gender === 'MALE' ? 'Nam' : profile?.gender === 'FEMALE' ? 'Nữ' : '—' },
+            ]}
+          />
+        </Grid>
 
-        {/* Quick Links */}
-        <Typography variant="subtitle2" sx={{ color: 'text.secondary', fontWeight: 700, mb: 1.5, textTransform: 'uppercase', fontSize: '0.7rem', letterSpacing: '0.08em' }}>
-          ⚡ Truy cập nhanh
-        </Typography>
-        {[
-          { icon: <PersonRounded />, label: 'Hồ sơ cá nhân', path: '/student/profile', accent: '#6C63FF' },
-          { icon: <GradeRounded />, label: 'Bảng điểm', path: '/student/grades', accent: '#FF6584' },
-          { icon: <ScheduleRounded />, label: 'Thời khóa biểu', path: '/student/schedule', accent: '#06B6D4' },
-        ].map((item, i) => (
-          <Card key={i} onClick={() => navigate(item.path)} sx={{
-            mb: 1.5, borderRadius: 3, cursor: 'pointer',
-            transition: 'all 0.3s ease',
-            animation: `fade-in-up 0.3s ease-out ${0.3 + i * 0.1}s both`,
-            '&:hover': { transform: 'translateX(4px)', boxShadow: `0 4px 15px ${item.accent}18` },
-          }}>
-            <CardContent sx={{ display: 'flex', alignItems: 'center', gap: 1.5, py: 1.5, px: 2, '&:last-child': { pb: 1.5 } }}>
-              <Avatar sx={{ width: 36, height: 36, bgcolor: `${item.accent}15`, color: item.accent }}>
-                {item.icon}
-              </Avatar>
-              <Typography sx={{ fontWeight: 700, fontSize: '0.82rem', color: 'text.primary', flex: 1 }}>
-                {item.label}
-              </Typography>
-              <ArrowForwardRounded sx={{ color: 'text.secondary', fontSize: 16 }} />
-            </CardContent>
-          </Card>
-        ))}
+        {/* ── CENTER: Bảng điểm theo môn ── */}
+        <Grid size={{ xs: 12, md: 6 }}>
+          <Section
+            title="Bảng điểm theo môn"
+            subtitle="Điểm trung bình môn — bấm vào một dòng để xem chi tiết"
+            noPadding
+          >
+            {grades.length === 0 ? (
+              <EmptyState title="Chưa có điểm" hint="Điểm sẽ hiển thị khi giáo viên nhập điểm." />
+            ) : (
+              <Table size="small">
+                <TableHead>
+                  <TableRow>
+                    <TableCell align="center" sx={{ width: 48 }}>STT</TableCell>
+                    <TableCell>Môn học</TableCell>
+                    <TableCell align="center" sx={{ width: 96 }}>ĐTB môn</TableCell>
+                    <TableCell align="center" sx={{ width: 112 }}>Xếp loại</TableCell>
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {grades.map((g, i) => (
+                    <TableRow key={i} hover onClick={() => navigate('/student/grades')} sx={{ cursor: 'pointer' }}>
+                      <TableCell align="center" sx={{ color: t.faint }}>{i + 1}</TableCell>
+                      <TableCell sx={{ color: t.ink, fontWeight: 500 }}>{g.subjectName}</TableCell>
+                      <TableCell align="center" sx={{ fontWeight: 600, color: gradeColor(g.averageScore, t) }}>
+                        {g.averageScore != null ? Number(g.averageScore).toFixed(1) : '—'}
+                      </TableCell>
+                      <TableCell align="center">
+                        {g.averageScore != null
+                          ? <Tag tone={getGradeTone(g.averageScore)}>{getGradeLabel(g.averageScore)}</Tag>
+                          : <Typography variant="caption" sx={{ color: t.faint }}>Chưa xét</Typography>}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+          </Section>
+        </Grid>
+
+        {/* ── RIGHT: Lịch hôm nay + Truy cập nhanh ── */}
+        <Grid size={{ xs: 12, md: 3 }}>
+          <TodaySchedule
+            title="Lịch học hôm nay"
+            today={today}
+            items={todaySchedule}
+            sundayText="Không có lịch học."
+            emptyText="Không có tiết học"
+          />
+          <QuickLinks navigate={navigate} items={[
+            { icon: <PersonRounded />, label: 'Hồ sơ cá nhân', path: '/student/profile' },
+            { icon: <GradeRounded />, label: 'Bảng điểm', path: '/student/grades' },
+            { icon: <ScheduleRounded />, label: 'Thời khóa biểu', path: '/student/schedule' },
+          ]} />
+        </Grid>
       </Grid>
-    </Grid>
+    </Box>
   );
 }
 
 /* ═══════════════════════════════════════════════════════
    TEACHER DASHBOARD
    ═══════════════════════════════════════════════════════ */
-function TeacherDashboard({ user, isDark, navigate }) {
+function TeacherDashboard({ user, navigate }) {
+  const t = useTokens();
   const [profile, setProfile] = useState(null);
   const [classrooms, setClassrooms] = useState([]);
   const [schedule, setSchedule] = useState([]);
@@ -423,7 +354,7 @@ function TeacherDashboard({ user, isDark, navigate }) {
         setProfile(p);
         setClassrooms(c.map(cls => ({ ...cls, isHomeroom: cls.homeroomTeacherId === p.id })));
         setSchedule(s);
-      } catch (e) { /* silent */ }
+      } catch { /* silent */ }
       finally { setLoading(false); }
     })();
   }, []);
@@ -434,7 +365,6 @@ function TeacherDashboard({ user, isDark, navigate }) {
     .sort((a, b) => a.period - b.period);
 
   const homeroomClass = classrooms.find(c => c.isHomeroom);
-  const teachingClasses = classrooms.filter(c => !c.isHomeroom);
 
   const avatarUrl = profile?.avatarUrl
     ? `http://localhost:8080${profile.avatarUrl}`
@@ -442,260 +372,123 @@ function TeacherDashboard({ user, isDark, navigate }) {
 
   if (loading) return <DashboardSkeleton />;
 
+  const name = profile?.fullName || user?.fullName;
+  const honorific = profile?.gender === 'MALE' ? 'thầy' : profile?.gender === 'FEMALE' ? 'cô' : 'thầy/cô';
+  const subjectName = profile?.subjectName || profile?.subject?.subjectName || profile?.subject?.name;
+
   return (
-    <Grid container spacing={2.5} sx={{ animation: 'fade-in-up 0.5s ease-out' }}>
+    <Box>
+      <PageHeader
+        overline={`${formatToday()} · Giáo viên`}
+        title={`Chào ${honorific} ${name || ''}`.trim()}
+        subtitle={[
+          subjectName ? `Bộ môn ${subjectName}` : null,
+          homeroomClass ? `Chủ nhiệm lớp ${homeroomClass.classroomName}` : null,
+        ].filter(Boolean).join(' · ') || undefined}
+      />
 
-      {/* ── LEFT: Profile Card ── */}
-      <Grid size={{ xs: 12, md: 3 }}>
-        <Card sx={{
-          borderRadius: 4, overflow: 'hidden', height: '100%',
-          background: isDark
-            ? 'linear-gradient(180deg, #1E2235 0%, #1A1D2E 100%)'
-            : 'linear-gradient(180deg, #F0FFF4 0%, #FFFFFF 100%)',
-        }}>
-          <Box sx={{
-            height: 80,
-            background: 'linear-gradient(135deg, #10B981 0%, #34D399 50%, #6EE7B7 100%)',
-          }} />
-          <CardContent sx={{ textAlign: 'center', mt: -5, px: 2.5, pb: 3 }}>
-            <Avatar
-              src={avatarUrl}
-              sx={{
-                width: 80, height: 80, mx: 'auto', mb: 1.5,
-                border: isDark ? '4px solid #1A1D2E' : '4px solid #fff',
-                boxShadow: '0 4px 20px rgba(16,185,129,0.3)',
-                fontSize: '2rem', bgcolor: '#10B981',
-              }}
-            >
-              {(profile?.fullName || user?.fullName || '?')[0]}
-            </Avatar>
-            <Typography variant="h6" sx={{ fontWeight: 800, color: 'text.primary', mb: 0.3, fontSize: '1rem' }}>
-              {profile?.fullName || user?.fullName}
-            </Typography>
-            <Chip label="Giáo viên" size="small"
-              sx={{ bgcolor: '#10B98118', color: '#10B981', fontWeight: 700, mb: 1 }} />
-            {profile?.subjectName && (
-              <Chip label={`Bộ môn: ${profile.subjectName}`} size="small"
-                sx={{ bgcolor: '#6C63FF18', color: '#6C63FF', fontWeight: 600, ml: 0.5 }} />
-            )}
-
-            <Divider sx={{ my: 1.5 }} />
-
-            {[
-              { icon: <BadgeRounded />, label: 'Mã GV', value: profile?.teacherCode },
-              { icon: <EmailRounded />, label: 'Email', value: profile?.email },
-              { icon: <HomeRounded />, label: 'Lớp chủ nhiệm', value: homeroomClass?.classroomName || '—' },
-              { icon: <ClassRounded />, label: 'Lớp dạy', value: `${classrooms.length} lớp` },
-            ].map((row, i) => (
-              <Box key={i} sx={{
-                display: 'flex', alignItems: 'center', gap: 1.2, py: 1,
-                borderBottom: i < 3 ? '1px solid' : 'none', borderColor: 'divider',
-              }}>
-                <Avatar sx={{ width: 32, height: 32, bgcolor: '#10B98112', color: '#10B981' }}>
-                  {row.icon}
-                </Avatar>
-                <Box sx={{ textAlign: 'left', minWidth: 0, flex: 1 }}>
-                  <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: '0.65rem', fontWeight: 600 }}>
-                    {row.label}
-                  </Typography>
-                  <Typography variant="body2" sx={{
-                    color: 'text.primary', fontWeight: 600, fontSize: '0.8rem',
-                    overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-                  }}>
-                    {row.value || '—'}
-                  </Typography>
-                </Box>
-              </Box>
-            ))}
-          </CardContent>
-        </Card>
-      </Grid>
-
-      {/* ── CENTER: Stats + Class cards ── */}
-      <Grid size={{ xs: 12, md: 6 }}>
-        {/* Stats bar */}
-        {/* Stats bar */}
-        <Card sx={{ borderRadius: 4, mb: 2.5, overflow: 'hidden', position: 'relative' }}>
-          <Box sx={{
-            position: 'absolute', top: 0, left: 0, right: 0, height: 3,
-            background: 'linear-gradient(90deg, #10B981, #34D399, #6EE7B7)',
-          }} />
-          <CardContent sx={{ display: 'flex', gap: 3, py: 2.5, px: 3, alignItems: 'center' }}>
-            {[
-              { value: classrooms.length, label: 'TỔNG LỚP', color: '#10B981' },
-              { value: todaySchedule.length, label: 'TIẾT HÔM NAY', color: '#6C63FF' },
-              { value: schedule.length, label: 'TỔNG TIẾT / TUẦN', color: '#F59E0B' },
-              { value: homeroomClass ? 1 : 0, label: 'LỚP CHỦ NHIỆM', color: '#FF6584' },
-            ].map((st, i) => (
-              <Box key={i} sx={{ textAlign: 'center', flex: 1 }}>
-                <Typography variant="h4" sx={{ fontWeight: 800, color: st.color }}>{st.value}</Typography>
-                <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 700, fontSize: '0.6rem', letterSpacing: '0.05em' }}>
-                  {st.label}
-                </Typography>
-              </Box>
-            ))}
-            <Divider orientation="vertical" flexItem />
-            <Box sx={{ minWidth: 130 }}>
-              {profile?.subject && (
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.8, mb: 0.8 }}>
-                  <MenuBookRounded sx={{ fontSize: 16, color: '#8B5CF6' }} />
-                  <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600, fontSize: '0.6rem' }}>
-                    MÔN DẠY
-                  </Typography>
-                  <Chip label={profile.subject.subjectName || profile.subject.name} size="small" sx={{
-                    height: 20, fontSize: '0.6rem', fontWeight: 700,
-                    bgcolor: '#8B5CF618', color: '#8B5CF6',
-                  }} />
-                </Box>
-              )}
-              {homeroomClass && (
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.8 }}>
-                  <HomeRounded sx={{ fontSize: 16, color: '#FF6584' }} />
-                  <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600, fontSize: '0.6rem' }}>
-                    CHỦ NHIỆM
-                  </Typography>
-                  <Chip label={homeroomClass.classroomName} size="small" sx={{
-                    height: 20, fontSize: '0.6rem', fontWeight: 700,
-                    bgcolor: '#FF658418', color: '#FF6584',
-                  }} />
-                </Box>
-              )}
-            </Box>
-          </CardContent>
-        </Card>
-
-        {/* Class list */}
-        <Typography variant="subtitle2" sx={{ color: 'text.secondary', fontWeight: 700, mb: 1.5, textTransform: 'uppercase', fontSize: '0.7rem', letterSpacing: '0.08em' }}>
-          🏫 Danh sách lớp
-        </Typography>
-        <Grid container spacing={2}>
-          {classrooms.map((c, i) => (
-            <Grid size={{ xs: 6, sm: 4 }} key={i}>
-              <Card sx={{
-                borderRadius: 3, textAlign: 'center', py: 2.5, px: 1.5,
-                transition: 'all 0.3s ease', cursor: 'pointer',
-                animation: `fade-in-up 0.4s ease-out ${0.1 + i * 0.05}s both`,
-                border: c.isHomeroom ? '2px solid #FF658440' : undefined,
-                '&:hover': { transform: 'translateY(-4px)', boxShadow: '0 8px 25px rgba(0,0,0,0.1)' },
-              }}
-                onClick={() => navigate(c.isHomeroom ? '/teacher/homeroom' : '/teacher/teaching')}
-              >
-                <Avatar sx={{
-                  width: 48, height: 48, mx: 'auto', mb: 1,
-                  bgcolor: c.isHomeroom ? '#FF658415' : '#10B98115',
-                  color: c.isHomeroom ? '#FF6584' : '#10B981',
-                }}>
-                  {c.isHomeroom ? <HomeRounded /> : <ClassRounded />}
-                </Avatar>
-                <Typography sx={{ fontWeight: 700, fontSize: '0.9rem', color: 'text.primary' }}>
-                  {c.classroomName}
-                </Typography>
-                <Chip
-                  label={c.isHomeroom ? 'Chủ nhiệm' : 'Giảng dạy'}
-                  size="small"
-                  sx={{
-                    mt: 0.5, height: 20, fontSize: '0.6rem', fontWeight: 700,
-                    bgcolor: c.isHomeroom ? '#FF658415' : '#10B98115',
-                    color: c.isHomeroom ? '#FF6584' : '#10B981',
-                  }}
-                />
-              </Card>
-            </Grid>
-          ))}
+      {/* Số liệu tổng */}
+      <Grid container spacing={2} sx={{ mb: 2.5 }}>
+        <Grid size={{ xs: 6, md: 3 }}>
+          <Stat label="Tổng số lớp" value={classrooms.length} note="Lớp chủ nhiệm và giảng dạy" />
+        </Grid>
+        <Grid size={{ xs: 6, md: 3 }}>
+          <Stat label="Tiết hôm nay" value={todaySchedule.length} />
+        </Grid>
+        <Grid size={{ xs: 6, md: 3 }}>
+          <Stat label="Tổng tiết / tuần" value={schedule.length} />
+        </Grid>
+        <Grid size={{ xs: 6, md: 3 }}>
+          <Stat
+            label="Lớp chủ nhiệm"
+            value={homeroomClass ? 1 : 0}
+            note={homeroomClass ? `Lớp ${homeroomClass.classroomName}` : 'Chưa phân công'}
+          />
         </Grid>
       </Grid>
 
-      {/* ── RIGHT: Today Schedule + Quick Links ── */}
-      <Grid size={{ xs: 12, md: 3 }}>
-        <Card sx={{ borderRadius: 4, mb: 2.5 }}>
-          <CardContent sx={{ px: 2.5, py: 2 }}>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
-              <CalendarMonthRounded sx={{ color: '#10B981', fontSize: 20 }} />
-              <Typography variant="subtitle2" sx={{ fontWeight: 800, color: 'text.primary', fontSize: '0.85rem' }}>
-                Lịch dạy hôm nay
-              </Typography>
-            </Box>
-            {today === null ? (
-              <Box sx={{ textAlign: 'center', py: 3 }}>
-                <Typography sx={{ fontSize: '2rem' }}>🎉</Typography>
-                <Typography variant="body2" sx={{ color: 'text.secondary', fontWeight: 600 }}>Chủ nhật — Nghỉ ngơi!</Typography>
-              </Box>
-            ) : todaySchedule.length === 0 ? (
-              <Box sx={{ textAlign: 'center', py: 3 }}>
-                <Typography sx={{ fontSize: '2rem' }}>📭</Typography>
-                <Typography variant="body2" sx={{ color: 'text.secondary', fontWeight: 600 }}>Không có tiết dạy</Typography>
-              </Box>
-            ) : (
-              todaySchedule.map((s, i) => {
-                const isCeremony = s.scheduleType === 'CEREMONY';
-                const isHomeroom = s.scheduleType === 'HOMEROOM';
-                const subjectLabel = isCeremony ? '🚩 Chào cờ' : isHomeroom ? '🏠 Sinh hoạt' : s.subject;
-                const dotColor = isCeremony ? '#EF4444' : isHomeroom ? '#F59E0B' : '#10B981';
-                return (
-                  <Box key={i} sx={{
-                    display: 'flex', alignItems: 'center', gap: 1.5, py: 1.2,
-                    borderBottom: i < todaySchedule.length - 1 ? '1px solid' : 'none',
-                    borderColor: 'divider',
-                    animation: `fade-in-up 0.3s ease-out ${0.1 + i * 0.08}s both`,
-                  }}>
-                    <Box sx={{
-                      minWidth: 36, height: 36, borderRadius: 2, bgcolor: `${dotColor}15`,
-                      display: 'flex', alignItems: 'center', justifyContent: 'center',
-                      color: dotColor, fontWeight: 800, fontSize: '0.75rem',
-                    }}>
-                      T{s.period}
-                    </Box>
-                    <Box sx={{ flex: 1, minWidth: 0 }}>
-                      <Typography sx={{ fontWeight: 700, fontSize: '0.8rem', color: 'text.primary' }}>
-                        {subjectLabel}
-                      </Typography>
-                      <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: '0.65rem' }}>
-                        {s.classroomName} • {PERIOD_TIMES[s.period]}
-                      </Typography>
-                    </Box>
-                  </Box>
-                );
-              })
-            )}
-          </CardContent>
-        </Card>
+      <Grid container spacing={2.5}>
+        {/* ── LEFT: Hồ sơ ── */}
+        <Grid size={{ xs: 12, md: 3 }}>
+          <ProfileSection
+            title="Hồ sơ giáo viên"
+            avatarUrl={avatarUrl}
+            name={name}
+            caption={subjectName ? `Giáo viên · Bộ môn ${subjectName}` : 'Giáo viên'}
+            rows={[
+              { label: 'Mã GV', value: profile?.teacherCode },
+              { label: 'Email', value: profile?.email },
+              { label: 'Lớp chủ nhiệm', value: homeroomClass?.classroomName || '—' },
+              { label: 'Lớp dạy', value: `${classrooms.length} lớp` },
+            ]}
+          />
+        </Grid>
 
-        {/* Quick Links */}
-        <Typography variant="subtitle2" sx={{ color: 'text.secondary', fontWeight: 700, mb: 1.5, textTransform: 'uppercase', fontSize: '0.7rem', letterSpacing: '0.08em' }}>
-          ⚡ Truy cập nhanh
-        </Typography>
-        {[
-          { icon: <PersonRounded />, label: 'Hồ sơ cá nhân', path: '/teacher/profile', accent: '#10B981' },
-          { icon: <HomeRounded />, label: 'Lớp chủ nhiệm', path: '/teacher/homeroom', accent: '#FF6584' },
-          { icon: <ClassRounded />, label: 'Lớp giảng dạy', path: '/teacher/teaching', accent: '#06B6D4' },
-          { icon: <ScheduleRounded />, label: 'Lịch dạy', path: '/teacher/schedule', accent: '#F59E0B' },
-          { icon: <TrendingUpRounded />, label: 'Thống kê', path: '/teacher/statistics', accent: '#8B5CF6' },
-        ].map((item, i) => (
-          <Card key={i} onClick={() => navigate(item.path)} sx={{
-            mb: 1.5, borderRadius: 3, cursor: 'pointer', transition: 'all 0.3s ease',
-            animation: `fade-in-up 0.3s ease-out ${0.3 + i * 0.08}s both`,
-            '&:hover': { transform: 'translateX(4px)', boxShadow: `0 4px 15px ${item.accent}18` },
-          }}>
-            <CardContent sx={{ display: 'flex', alignItems: 'center', gap: 1.5, py: 1.5, px: 2, '&:last-child': { pb: 1.5 } }}>
-              <Avatar sx={{ width: 36, height: 36, bgcolor: `${item.accent}15`, color: item.accent }}>
-                {item.icon}
-              </Avatar>
-              <Typography sx={{ fontWeight: 700, fontSize: '0.82rem', color: 'text.primary', flex: 1 }}>
-                {item.label}
-              </Typography>
-              <ArrowForwardRounded sx={{ color: 'text.secondary', fontSize: 16 }} />
-            </CardContent>
-          </Card>
-        ))}
+        {/* ── CENTER: Danh sách lớp ── */}
+        <Grid size={{ xs: 12, md: 6 }}>
+          <Section title="Danh sách lớp" subtitle="Bấm vào một lớp để mở trang tương ứng" noPadding>
+            {classrooms.length === 0 ? (
+              <EmptyState title="Chưa được phân công lớp" />
+            ) : (
+              <Table size="small">
+                <TableHead>
+                  <TableRow>
+                    <TableCell align="center" sx={{ width: 48 }}>STT</TableCell>
+                    <TableCell>Lớp</TableCell>
+                    <TableCell align="center" sx={{ width: 130 }}>Vai trò</TableCell>
+                    <TableCell sx={{ width: 40 }} />
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {classrooms.map((c, i) => (
+                    <TableRow key={i} hover sx={{ cursor: 'pointer' }}
+                      onClick={() => navigate(c.isHomeroom ? '/teacher/homeroom' : '/teacher/teaching')}>
+                      <TableCell align="center" sx={{ color: t.faint }}>{i + 1}</TableCell>
+                      <TableCell sx={{ color: t.ink, fontWeight: 500 }}>{c.classroomName}</TableCell>
+                      <TableCell align="center">
+                        {c.isHomeroom
+                          ? <Tag tone="accent">Chủ nhiệm</Tag>
+                          : <Tag tone="muted">Giảng dạy</Tag>}
+                      </TableCell>
+                      <TableCell align="right" sx={{ color: t.faint, py: 0 }}>
+                        <ChevronRightRounded sx={{ fontSize: 18, verticalAlign: 'middle' }} />
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+          </Section>
+        </Grid>
+
+        {/* ── RIGHT: Lịch dạy hôm nay + Truy cập nhanh ── */}
+        <Grid size={{ xs: 12, md: 3 }}>
+          <TodaySchedule
+            title="Lịch dạy hôm nay"
+            today={today}
+            items={todaySchedule}
+            sundayText="Không có lịch dạy."
+            emptyText="Không có tiết dạy"
+            showClass
+          />
+          <QuickLinks navigate={navigate} items={[
+            { icon: <PersonRounded />, label: 'Hồ sơ cá nhân', path: '/teacher/profile' },
+            { icon: <HomeRounded />, label: 'Lớp chủ nhiệm', path: '/teacher/homeroom' },
+            { icon: <ClassRounded />, label: 'Lớp giảng dạy', path: '/teacher/teaching' },
+            { icon: <ScheduleRounded />, label: 'Lịch dạy', path: '/teacher/schedule' },
+            { icon: <TrendingUpRounded />, label: 'Thống kê', path: '/teacher/statistics' },
+          ]} />
+        </Grid>
       </Grid>
-    </Grid>
+    </Box>
   );
 }
 
 /* ═══════════════════════════════════════════════════════
    ADMIN DASHBOARD
    ═══════════════════════════════════════════════════════ */
-function AdminDashboard({ user, isDark, navigate }) {
+function AdminDashboard({ user, navigate }) {
+  const t = useTokens();
   const [stats, setStats] = useState({ students: 0, teachers: 0, classrooms: 0, subjects: 0 });
   const [loading, setLoading] = useState(true);
 
@@ -712,136 +505,75 @@ function AdminDashboard({ user, isDark, navigate }) {
           students: students.length, teachers: teachers.length,
           classrooms: classrooms.length, subjects: subjects.length,
         });
-      } catch (e) { /* silent */ }
+      } catch { /* silent */ }
       finally { setLoading(false); }
     })();
   }, []);
 
-  const avatarUrl = user?.avatarUrl ? `http://localhost:8080${user.avatarUrl}` : null;
-
   if (loading) return <DashboardSkeleton />;
 
   const statCards = [
-    { icon: <SchoolRounded />, value: stats.students, label: 'Học sinh', color: '#6C63FF', bg: 'linear-gradient(135deg, #6C63FF, #8B5CF6)' },
-    { icon: <PersonRounded />, value: stats.teachers, label: 'Giáo viên', color: '#10B981', bg: 'linear-gradient(135deg, #10B981, #34D399)' },
-    { icon: <ClassRounded />, value: stats.classrooms, label: 'Lớp học', color: '#F59E0B', bg: 'linear-gradient(135deg, #F59E0B, #FBBF24)' },
-    { icon: <BookRounded />, value: stats.subjects, label: 'Môn học', color: '#EC4899', bg: 'linear-gradient(135deg, #EC4899, #F472B6)' },
+    { value: stats.students, label: 'Học sinh' },
+    { value: stats.teachers, label: 'Giáo viên' },
+    { value: stats.classrooms, label: 'Lớp học' },
+    { value: stats.subjects, label: 'Môn học' },
+  ];
+
+  const links = [
+    { icon: <PeopleRounded />, label: 'Quản lý Users', desc: 'Xem và quản lý tài khoản', path: '/admin/users' },
+    { icon: <SchoolRounded />, label: 'Quản lý Học sinh', desc: 'Phân lớp và theo dõi', path: '/admin/students' },
+    { icon: <PersonRounded />, label: 'Quản lý Giáo viên', desc: 'Phân công môn dạy', path: '/admin/teachers' },
+    { icon: <ClassRounded />, label: 'Quản lý Lớp học', desc: 'Tạo và sắp xếp lớp', path: '/admin/classrooms' },
+    { icon: <BookRounded />, label: 'Quản lý Môn học', desc: 'Thêm và chỉnh sửa môn', path: '/admin/subjects' },
+    { icon: <ScheduleRounded />, label: 'Thời khóa biểu', desc: 'Quản lý lịch giảng dạy', path: '/admin/schedules' },
+    { icon: <TrendingUpRounded />, label: 'Thống kê', desc: 'Xem biểu đồ và báo cáo', path: '/admin/statistics' },
   ];
 
   return (
-    <Box sx={{ animation: 'fade-in-up 0.5s ease-out' }}>
-      {/* Welcome Banner */}
-      <Card sx={{
-        mb: 3, border: 'none', borderRadius: 4, overflow: 'hidden', position: 'relative',
-        background: 'linear-gradient(135deg, #FF6584 0%, #FF8FA3 50%, #FFB3C1 100%)',
-        boxShadow: '0 6px 30px rgba(255,101,132,0.25)',
-      }}>
-        {[0, 1, 2].map(i => (
-          <Box key={i} sx={{
-            position: 'absolute', borderRadius: '50%',
-            width: 50 + i * 35, height: 50 + i * 35,
-            background: 'rgba(255,255,255,0.08)',
-            right: `${10 + i * 14}%`, top: `${10 + i * 18}%`,
-            animation: `float-gentle ${4 + i * 2}s ease-in-out infinite ${i * 0.6}s`,
-          }} />
-        ))}
-        <CardContent sx={{ p: { xs: 3, md: 4 }, position: 'relative', zIndex: 1 }}>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-            <Avatar src={avatarUrl} sx={{
-              width: 56, height: 56, border: '3px solid rgba(255,255,255,0.4)',
-              boxShadow: '0 4px 15px rgba(0,0,0,0.15)', bgcolor: '#FF6584', fontSize: '1.5rem',
-            }}>
-              {(user?.fullName || 'A')[0]}
-            </Avatar>
-            <Box>
-              <Typography variant="h4" sx={{ color: '#fff', fontWeight: 800, letterSpacing: '-0.02em' }}>
-                Xin chào, Quản trị viên 👋
-              </Typography>
-              <Typography variant="body1" sx={{ color: 'rgba(255,255,255,0.88)', fontWeight: 500 }}>
-                Chào mừng <strong>{user?.fullName || user?.username}</strong> quay trở lại
-              </Typography>
-            </Box>
-          </Box>
-        </CardContent>
-      </Card>
+    <Box>
+      <PageHeader
+        overline={`${formatToday()} · Quản trị`}
+        title="Tổng quan nhà trường"
+        subtitle={`Quản trị viên: ${user?.fullName || user?.username || '—'}`}
+      />
 
-      {/* Stats Cards */}
-      <Grid container spacing={2.5} sx={{ mb: 3 }}>
+      {/* Số liệu tổng */}
+      <Grid container spacing={2} sx={{ mb: 3 }}>
         {statCards.map((st, i) => (
           <Grid size={{ xs: 6, md: 3 }} key={i}>
-            <Card sx={{
-              borderRadius: 3, overflow: 'hidden', position: 'relative',
-              animation: `fade-in-up 0.4s ease-out ${i * 0.1}s both`,
-              transition: 'all 0.3s ease',
-              '&:hover': { transform: 'translateY(-4px)', boxShadow: `0 8px 25px ${st.color}20` },
-            }}>
-              <CardContent sx={{ p: 2.5 }}>
-                <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <Box>
-                    <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 700, fontSize: '0.65rem', textTransform: 'uppercase' }}>
-                      {st.label}
-                    </Typography>
-                    <Typography variant="h3" sx={{ fontWeight: 800, color: st.color, lineHeight: 1.2 }}>
-                      {st.value}
-                    </Typography>
-                  </Box>
-                  <Avatar sx={{ width: 50, height: 50, background: st.bg, boxShadow: `0 4px 15px ${st.color}30` }}>
-                    {st.icon}
-                  </Avatar>
-                </Box>
-              </CardContent>
-            </Card>
+            <Stat label={st.label} value={st.value} />
           </Grid>
         ))}
       </Grid>
 
-      {/* Quick Access */}
-      <Typography variant="subtitle2" sx={{ color: 'text.secondary', fontWeight: 700, mb: 2, textTransform: 'uppercase', fontSize: '0.7rem', letterSpacing: '0.08em' }}>
-        ⚡ Truy cập nhanh
-      </Typography>
-      <Grid container spacing={2}>
-        {[
-          { icon: <PeopleRounded />, label: 'Quản lý Users', desc: 'Xem và quản lý tài khoản', path: '/admin/users', accent: '#FF6584' },
-          { icon: <SchoolRounded />, label: 'Quản lý Học sinh', desc: 'Phân lớp và theo dõi', path: '/admin/students', accent: '#6C63FF' },
-          { icon: <PersonRounded />, label: 'Quản lý Giáo viên', desc: 'Phân công môn dạy', path: '/admin/teachers', accent: '#06B6D4' },
-          { icon: <ClassRounded />, label: 'Quản lý Lớp học', desc: 'Tạo và sắp xếp lớp', path: '/admin/classrooms', accent: '#10B981' },
-          { icon: <BookRounded />, label: 'Quản lý Môn học', desc: 'Thêm và chỉnh sửa môn', path: '/admin/subjects', accent: '#F59E0B' },
-          { icon: <ScheduleRounded />, label: 'Thời khóa biểu', desc: 'Quản lý lịch giảng dạy', path: '/admin/schedules', accent: '#8B5CF6' },
-          { icon: <TrendingUpRounded />, label: 'Thống kê', desc: 'Xem biểu đồ và báo cáo', path: '/admin/statistics', accent: '#EC4899' },
-        ].map((f, i) => (
-          <Grid size={{ xs: 12, sm: 6, md: 4 }} key={i}>
-            <Card onClick={() => navigate(f.path)} sx={{
-              cursor: 'pointer', borderRadius: 3, transition: 'all 0.35s ease',
-              animation: `fade-in-up 0.4s ease-out ${0.3 + i * 0.07}s both`,
-              overflow: 'hidden', position: 'relative',
-              '&::before': {
-                content: '""', position: 'absolute', top: 0, left: 0,
-                width: '100%', height: 3,
-                background: `linear-gradient(90deg, ${f.accent}, ${f.accent}44)`,
-                opacity: 0, transition: 'opacity 0.3s ease',
-              },
-              '&:hover': {
-                transform: 'translateY(-5px)', boxShadow: `0 10px 30px ${f.accent}15`,
-                '&::before': { opacity: 1 },
-              },
-            }}>
-              <CardContent sx={{ p: 2.5, display: 'flex', alignItems: 'center', gap: 2 }}>
-                <Avatar sx={{
-                  width: 44, height: 44, bgcolor: `${f.accent}14`, color: f.accent,
-                  border: `1.5px solid ${f.accent}20`,
+      {/* Danh mục quản lý */}
+      <Section title="Danh mục quản lý" subtitle="Truy cập nhanh các chức năng quản trị" noPadding>
+        <Grid container sx={{ width: 'calc(100% + 1px)', mb: '-1px' }}>
+          {links.map((f, i) => (
+            <Grid size={{ xs: 12, sm: 6, md: 4 }} key={i}>
+              <Box role="button" tabIndex={0}
+                onClick={() => navigate(f.path)}
+                onKeyDown={(e) => { if (e.key === 'Enter') navigate(f.path); }}
+                sx={{
+                  display: 'flex', alignItems: 'center', gap: 1.75, px: 2.5, py: 1.75, height: '100%',
+                  cursor: 'pointer', borderBottom: `1px solid ${t.border}`,
+                  borderRight: { sm: `1px solid ${t.border}` },
+                  '&:hover': { bgcolor: t.subtle },
+                  '&:hover .link-label': { color: t.primary },
                 }}>
-                  {f.icon}
-                </Avatar>
-                <Box sx={{ flex: 1 }}>
-                  <Typography variant="subtitle2" sx={{ fontWeight: 700, color: 'text.primary' }}>{f.label}</Typography>
-                  <Typography variant="caption" sx={{ color: 'text.secondary' }}>{f.desc}</Typography>
+                <Box sx={{ color: t.muted, display: 'flex', '& .MuiSvgIcon-root': { fontSize: 20 } }}>{f.icon}</Box>
+                <Box sx={{ flex: 1, minWidth: 0 }}>
+                  <Typography className="link-label" variant="body2" sx={{ fontWeight: 600, color: t.ink }}>
+                    {f.label}
+                  </Typography>
+                  <Typography variant="caption" sx={{ color: t.muted }}>{f.desc}</Typography>
                 </Box>
-                <ArrowForwardRounded sx={{ color: 'text.secondary', fontSize: 18 }} />
-              </CardContent>
-            </Card>
-          </Grid>
-        ))}
-      </Grid>
+                <ChevronRightRounded sx={{ color: t.faint, fontSize: 18 }} />
+              </Box>
+            </Grid>
+          ))}
+        </Grid>
+      </Section>
     </Box>
   );
 }
@@ -849,27 +581,29 @@ function AdminDashboard({ user, isDark, navigate }) {
 /* ───── Skeleton Loading ───── */
 function DashboardSkeleton() {
   return (
-    <Grid container spacing={2.5}>
-      <Grid size={{ xs: 12, md: 3 }}>
-        <Skeleton variant="rounded" height={400} sx={{ borderRadius: 4 }} />
+    <Box>
+      <Skeleton variant="text" width={220} height={20} />
+      <Skeleton variant="text" width={360} height={44} sx={{ mb: 3 }} />
+      <Grid container spacing={2} sx={{ mb: 2.5 }}>
+        {[0, 1, 2, 3].map(i => (
+          <Grid size={{ xs: 6, md: 3 }} key={i}>
+            <Skeleton variant="rounded" height={104} />
+          </Grid>
+        ))}
       </Grid>
-      <Grid size={{ xs: 12, md: 6 }}>
-        <Skeleton variant="rounded" height={90} sx={{ borderRadius: 4, mb: 2 }} />
-        <Grid container spacing={2}>
-          {[0, 1, 2, 3, 4, 5].map(i => (
-            <Grid size={{ xs: 6, sm: 4 }} key={i}>
-              <Skeleton variant="rounded" height={130} sx={{ borderRadius: 3 }} />
-            </Grid>
-          ))}
+      <Grid container spacing={2.5}>
+        <Grid size={{ xs: 12, md: 3 }}>
+          <Skeleton variant="rounded" height={320} />
+        </Grid>
+        <Grid size={{ xs: 12, md: 6 }}>
+          <Skeleton variant="rounded" height={320} />
+        </Grid>
+        <Grid size={{ xs: 12, md: 3 }}>
+          <Skeleton variant="rounded" height={200} sx={{ mb: 2 }} />
+          <Skeleton variant="rounded" height={140} />
         </Grid>
       </Grid>
-      <Grid size={{ xs: 12, md: 3 }}>
-        <Skeleton variant="rounded" height={250} sx={{ borderRadius: 4, mb: 2 }} />
-        <Skeleton variant="rounded" height={60} sx={{ borderRadius: 3, mb: 1.5 }} />
-        <Skeleton variant="rounded" height={60} sx={{ borderRadius: 3, mb: 1.5 }} />
-        <Skeleton variant="rounded" height={60} sx={{ borderRadius: 3 }} />
-      </Grid>
-    </Grid>
+    </Box>
   );
 }
 
@@ -878,11 +612,9 @@ function DashboardSkeleton() {
    ═══════════════════════════════════════════════════════ */
 export default function DashboardPage() {
   const { user } = useAuth();
-  const { mode } = useThemeMode();
   const navigate = useNavigate();
-  const isDark = mode === 'dark';
 
-  if (user?.role === 'STUDENT') return <StudentDashboard user={user} isDark={isDark} navigate={navigate} />;
-  if (user?.role === 'TEACHER') return <TeacherDashboard user={user} isDark={isDark} navigate={navigate} />;
-  return <AdminDashboard user={user} isDark={isDark} navigate={navigate} />;
+  if (user?.role === 'STUDENT') return <StudentDashboard user={user} navigate={navigate} />;
+  if (user?.role === 'TEACHER') return <TeacherDashboard user={user} navigate={navigate} />;
+  return <AdminDashboard user={user} navigate={navigate} />;
 }

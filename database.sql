@@ -33,12 +33,15 @@ INSERT INTO roles (role_id, name, description) VALUES
 -- 2. NGƯỜI DÙNG
 -- =====================================================
 CREATE TABLE users (
-    user_id       BIGINT       NOT NULL AUTO_INCREMENT,
-    username      VARCHAR(150) NOT NULL UNIQUE,
-    email         VARCHAR(150) NOT NULL UNIQUE,
-    full_name     VARCHAR(255) DEFAULT NULL,
-    avatar_url    VARCHAR(500) DEFAULT NULL,
-    password_hash VARCHAR(255) NOT NULL,
+    user_id        BIGINT       NOT NULL AUTO_INCREMENT,
+    username       VARCHAR(150) NOT NULL UNIQUE,
+    email          VARCHAR(150) NOT NULL UNIQUE,
+    full_name      VARCHAR(255) DEFAULT NULL,
+    avatar_url     VARCHAR(500) DEFAULT NULL,
+    password_hash  VARCHAR(255) NOT NULL,
+    is_banned      BOOLEAN      NOT NULL DEFAULT FALSE,
+    status         VARCHAR(20)  NOT NULL DEFAULT 'APPROVED',
+    requested_role VARCHAR(20)  DEFAULT NULL,
     PRIMARY KEY (user_id)
 ) ENGINE=InnoDB;
 
@@ -85,6 +88,7 @@ CREATE TABLE semesters (
     start_date       DATE        DEFAULT NULL,
     end_date         DATE        DEFAULT NULL,
     is_current       BOOLEAN     DEFAULT FALSE,
+    grade_lock_date  DATE        DEFAULT NULL,
     PRIMARY KEY (id),
     UNIQUE KEY uq_semester_year (name, academic_year_id),
     FOREIGN KEY (academic_year_id) REFERENCES academic_years(id) ON DELETE CASCADE
@@ -189,6 +193,38 @@ CREATE TABLE grades (
     FOREIGN KEY (subject_id)  REFERENCES subjects(subject_id) ON DELETE SET NULL,
     FOREIGN KEY (teacher_id)  REFERENCES teachers(user_id)    ON DELETE SET NULL,
     FOREIGN KEY (semester_id) REFERENCES semesters(id)         ON DELETE SET NULL
+) ENGINE=InnoDB;
+
+-- =====================================================
+-- 13. THÔNG BÁO
+-- =====================================================
+CREATE TABLE notifications (
+    notification_id BIGINT       NOT NULL AUTO_INCREMENT,
+    user_id         BIGINT       NOT NULL,
+    title           VARCHAR(255) NOT NULL,
+    message         VARCHAR(1000) DEFAULT NULL,
+    type            VARCHAR(50)  DEFAULT NULL,
+    link            VARCHAR(500) DEFAULT NULL,
+    is_read         BOOLEAN      NOT NULL DEFAULT FALSE,
+    created_at      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (notification_id),
+    INDEX idx_notification_user (user_id, is_read, created_at),
+    FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- =====================================================
+-- 14. HẠNH KIỂM
+-- =====================================================
+CREATE TABLE conducts (
+    conduct_id  BIGINT       NOT NULL AUTO_INCREMENT,
+    student_id  BIGINT       NOT NULL,
+    semester_id BIGINT       NOT NULL,
+    rating      VARCHAR(10)  NOT NULL COMMENT 'TOT/KHA/TB/YEU',
+    note        VARCHAR(500) DEFAULT NULL,
+    PRIMARY KEY (conduct_id),
+    UNIQUE KEY uq_conduct_student_semester (student_id, semester_id),
+    FOREIGN KEY (student_id)  REFERENCES students(user_id) ON DELETE CASCADE,
+    FOREIGN KEY (semester_id) REFERENCES semesters(id)     ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
 -- #####################################################

@@ -3,16 +3,32 @@ import { studentService } from '../../services/studentService';
 import { useAuth } from '../../context/AuthContext';
 import api from '../../services/api';
 import {
-  Box, Typography, Card, CardContent, CircularProgress, Alert, Avatar, Badge,
+  Box, Typography, Card, CircularProgress, Alert, Avatar, Badge,
   TextField, Button, Select, MenuItem, FormControl, InputLabel, Snackbar, IconButton,
-  useTheme, InputAdornment, Collapse, Dialog, DialogContent,
+  InputAdornment, Collapse, Dialog,
 } from '@mui/material';
 import CloseRounded from '@mui/icons-material/CloseRounded';
-import { PersonRounded, EditRounded, SaveRounded, CancelRounded, CameraAltRounded, LockRounded, VisibilityRounded, VisibilityOffRounded, KeyRounded } from '@mui/icons-material';
+import { EditRounded, SaveRounded, CameraAltRounded, LockRounded, VisibilityRounded, VisibilityOffRounded, ExpandMoreRounded } from '@mui/icons-material';
+import { useTokens } from '../../theme/tokens';
+import { PageHeader } from '../../components/ui';
+
+/** Một dòng nhãn – giá trị kẻ dòng, như phiếu hồ sơ giấy. */
+function FieldRow({ label, children, t }) {
+  return (
+    <Box sx={{
+      display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '170px 1fr' }, columnGap: 2, rowGap: 0.25,
+      alignItems: 'center', py: 1.25, borderBottom: `1px solid ${t.border}`,
+      '&:last-of-type': { borderBottom: 0 },
+    }}>
+      <Typography variant="body2" sx={{ color: t.muted }}>{label}</Typography>
+      <Box sx={{ color: t.ink, fontSize: '0.95rem', minWidth: 0 }}>{children}</Box>
+    </Box>
+  );
+}
 
 export default function StudentProfile() {
   const { user, updateAvatar } = useAuth();
-  const theme = useTheme();
+  const t = useTokens();
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -47,7 +63,7 @@ export default function StudentProfile() {
         dateOfBirth: data.dateOfBirth || '',
         gender: data.gender || '',
       });
-    } catch (err) {
+    } catch {
       setError('Không thể tải thông tin');
     } finally {
       setLoading(false);
@@ -69,7 +85,7 @@ export default function StudentProfile() {
       setProfile(data);
       setEditing(false);
       setSuccess('Cập nhật thành công!');
-    } catch (err) {
+    } catch {
       setError('Cập nhật thất bại');
     } finally {
       setSaving(false);
@@ -102,118 +118,124 @@ export default function StudentProfile() {
       updateAvatar(res.data.avatarUrl);
       setProfile(prev => ({ ...prev, avatarUrl: res.data.avatarUrl }));
       setSuccess('Cập nhật ảnh đại diện thành công!');
-    } catch (err) {
+    } catch {
       setError('Không thể tải ảnh lên');
     }
   };
 
   const avatarSrc = profile?.avatarUrl ? `/api${profile.avatarUrl}` : (user?.avatarUrl ? `/api${user.avatarUrl}` : undefined);
+  const genderLabel = profile?.gender === 'MALE' ? 'Nam' : profile?.gender === 'FEMALE' ? 'Nữ' : profile?.gender === 'OTHER' ? 'Khác' : '—';
 
-  if (loading) return <Box sx={{ display: 'flex', justifyContent: 'center', p: 6 }}><CircularProgress sx={{ color: '#6C63FF' }} /></Box>;
+  if (loading) return <Box sx={{ display: 'flex', justifyContent: 'center', p: 6 }}><CircularProgress size={32} /></Box>;
+
+  const subtitleParts = [
+    profile?.classroomName ? `Lớp ${profile.classroomName}` : 'Chưa có lớp',
+    profile?.studentCode && `Mã HS: ${profile.studentCode}`,
+  ].filter(Boolean);
+
+  const pwToggle = (show, setShow) => (
+    <InputAdornment position="end">
+      <IconButton size="small" onClick={() => setShow(!show)}>
+        {show ? <VisibilityOffRounded fontSize="small" /> : <VisibilityRounded fontSize="small" />}
+      </IconButton>
+    </InputAdornment>
+  );
 
   return (
-    <Box sx={{ animation: 'fadeIn 0.4s ease-out', '@keyframes fadeIn': { from: { opacity: 0 }, to: { opacity: 1 } }, maxWidth: 600, mx: 'auto' }}>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 3 }}>
-        <Avatar sx={{ backgroundColor: '#6C63FF22', color: '#6C63FF', width: 48, height: 48 }}><PersonRounded /></Avatar>
-        <Box>
-          <Typography variant="h5" sx={{ color: 'text.primary', fontWeight: 700 }}>Thông tin cá nhân</Typography>
-          <Typography variant="body2" sx={{ color: 'text.secondary' }}>Xem và chỉnh sửa thông tin của bạn</Typography>
-        </Box>
-      </Box>
+    <Box sx={{ maxWidth: 880 }}>
+      <PageHeader
+        overline="Học sinh · Hồ sơ cá nhân"
+        title="Thông tin cá nhân"
+        subtitle={subtitleParts.join(' · ')}
+        actions={!editing ? (
+          <Button variant="outlined" startIcon={<EditRounded />} onClick={() => setEditing(true)}>
+            Chỉnh sửa
+          </Button>
+        ) : (
+          <>
+            <Button onClick={handleCancel} sx={{ color: t.muted }}>Hủy</Button>
+            <Button startIcon={<SaveRounded />} onClick={handleSave} variant="contained" disabled={saving}>
+              {saving ? <CircularProgress size={18} color="inherit" /> : 'Lưu'}
+            </Button>
+          </>
+        )}
+      />
 
       {error && <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError('')}>{error}</Alert>}
 
-      {/* Avatar Section */}
-      <Card sx={{ borderRadius: 3, background: 'linear-gradient(135deg, rgba(108,99,255,0.08) 0%, rgba(255,255,255,0.8) 100%)', border: '1px solid rgba(108,99,255,0.15)', mb: 3 }}>
-        <CardContent sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', py: 4 }}>
-          <Badge
-            overlap="circular"
-            anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
-            badgeContent={
-              <IconButton
-                size="small"
-                onClick={() => fileInputRef.current?.click()}
-                sx={{
-                  width: 32, height: 32,
-                  backgroundColor: '#6C63FF',
-                  border: '2px solid #E5E7EB',
-                  '&:hover': { backgroundColor: '#5B54E6' },
-                }}
-              >
-                <CameraAltRounded sx={{ fontSize: 16, color: 'text.primary' }} />
-              </IconButton>
-            }
-          >
-            <Avatar
-              src={avatarSrc}
-              sx={{
-                width: 100, height: 100,
-                background: avatarSrc ? 'transparent' : 'linear-gradient(135deg, #6C63FF, #9D97FF)',
-                fontSize: 40, fontWeight: 700,
-                boxShadow: '0 8px 32px rgba(108,99,255,0.3)',
-                cursor: avatarSrc ? 'pointer' : 'default',
-                transition: 'transform 0.2s',
-                '&:hover': avatarSrc ? { transform: 'scale(1.05)' } : {},
-              }}
-              onClick={() => avatarSrc && setPreviewOpen(true)}
+      {/* Phiếu hồ sơ học sinh */}
+      <Card sx={{ mb: 3 }}>
+        <Box sx={{ px: 2.5, py: 1.75, borderBottom: `2px solid ${t.rule}` }}>
+          <Typography variant="h6" component="h2" sx={{ color: t.ink, fontSize: '1.05rem' }}>
+            Phiếu hồ sơ học sinh
+          </Typography>
+        </Box>
+        <Box sx={{ display: 'flex', flexDirection: { xs: 'column', sm: 'row' } }}>
+          {/* Ảnh hồ sơ */}
+          <Box sx={{
+            width: { xs: '100%', sm: 220 }, flexShrink: 0, p: 2.5,
+            display: 'flex', flexDirection: 'column', alignItems: 'center',
+            borderRight: { sm: `1px solid ${t.border}` }, borderBottom: { xs: `1px solid ${t.border}`, sm: 0 },
+          }}>
+            <Badge
+              overlap="circular"
+              anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+              badgeContent={
+                <IconButton
+                  size="small"
+                  aria-label="Thay đổi ảnh đại diện"
+                  onClick={() => fileInputRef.current?.click()}
+                  sx={{
+                    width: 30, height: 30, borderRadius: '50%',
+                    backgroundColor: t.primary, color: t.paper,
+                    border: `2px solid ${t.paper}`,
+                    '&:hover': { backgroundColor: t.primaryHover },
+                  }}
+                >
+                  <CameraAltRounded sx={{ fontSize: 15 }} />
+                </IconButton>
+              }
             >
-              {!avatarSrc && ((profile?.fullName || profile?.username)?.charAt(0)?.toUpperCase() || 'U')}
-            </Avatar>
-          </Badge>
-          <input ref={fileInputRef} type="file" accept="image/*" hidden onChange={handleAvatarUpload} />
-          <Typography variant="h6" sx={{ color: 'text.primary', fontWeight: 600, mt: 2 }}>
-            {profile?.fullName || profile?.username}
-          </Typography>
-          <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-            {profile?.studentCode}
-          </Typography>
-          <Button
-            size="small"
-            startIcon={<CameraAltRounded />}
-            onClick={() => fileInputRef.current?.click()}
-            sx={{ mt: 1.5, color: '#6C63FF', textTransform: 'none', fontSize: '0.8rem', '&:hover': { backgroundColor: 'rgba(108,99,255,0.08)' } }}
-          >
-            Thay đổi ảnh đại diện
-          </Button>
-        </CardContent>
-      </Card>
-
-      {/* Info Card */}
-      <Card sx={{ borderRadius: 3, background: 'linear-gradient(135deg, rgba(108,99,255,0.05) 0%, rgba(255,255,255,0.8) 100%)', border: '1px solid rgba(108,99,255,0.15)' }}>
-        <CardContent sx={{ p: 4 }}>
-          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
-            <Typography variant="h6" sx={{ color: 'text.primary', fontWeight: 600 }}>
-              Thông tin chi tiết
+              <Avatar
+                src={avatarSrc}
+                sx={{
+                  width: 112, height: 112,
+                  backgroundColor: t.primarySoft, color: t.primary,
+                  border: `1px solid ${t.border}`,
+                  fontSize: 44,
+                  cursor: avatarSrc ? 'pointer' : 'default',
+                }}
+                onClick={() => avatarSrc && setPreviewOpen(true)}
+              >
+                {!avatarSrc && ((profile?.fullName || profile?.username)?.charAt(0)?.toUpperCase() || 'U')}
+              </Avatar>
+            </Badge>
+            <input ref={fileInputRef} type="file" accept="image/*" hidden onChange={handleAvatarUpload} />
+            <Typography variant="h6" sx={{ color: t.ink, mt: 2, textAlign: 'center' }}>
+              {profile?.fullName || profile?.username}
             </Typography>
-            {!editing ? (
-              <Button startIcon={<EditRounded />} onClick={() => setEditing(true)}
-                sx={{ color: '#6C63FF', textTransform: 'none', '&:hover': { backgroundColor: 'rgba(108,99,255,0.08)' } }}>
-                Chỉnh sửa
-              </Button>
-            ) : (
-              <Box sx={{ display: 'flex', gap: 1 }}>
-                <Button startIcon={<CancelRounded />} onClick={handleCancel} size="small"
-                  sx={{ color: 'text.secondary', textTransform: 'none' }}>Hủy</Button>
-                <Button startIcon={<SaveRounded />} onClick={handleSave} variant="contained" size="small"
-                  disabled={saving} sx={{ textTransform: 'none', backgroundColor: '#6C63FF' }}>
-                  {saving ? <CircularProgress size={18} /> : 'Lưu'}
-                </Button>
-              </Box>
-            )}
+            <Typography variant="body2" className="tabular" sx={{ color: t.muted }}>
+              {profile?.studentCode}
+            </Typography>
+            <Button
+              size="small"
+              startIcon={<CameraAltRounded />}
+              onClick={() => fileInputRef.current?.click()}
+              sx={{ mt: 1.5 }}
+            >
+              Thay đổi ảnh đại diện
+            </Button>
           </Box>
 
-          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5 }}>
-            <Box>
-              <Typography variant="caption" sx={{ color: 'text.secondary', mb: 0.5, display: 'block' }}>Mã học sinh</Typography>
-              <Typography sx={{ color: 'text.primary' }}>{profile?.studentCode || '—'}</Typography>
-            </Box>
-            <Box>
-              <Typography variant="caption" sx={{ color: 'text.secondary', mb: 0.5, display: 'block' }}>Tên đăng nhập</Typography>
-              <Typography sx={{ color: 'text.primary' }}>{profile?.username || '—'}</Typography>
-            </Box>
+          {/* Thông tin chi tiết */}
+          <Box sx={{ flex: 1, minWidth: 0, px: 2.5, py: 1 }}>
+            <FieldRow label="Mã học sinh" t={t}>
+              <span className="tabular">{profile?.studentCode || '—'}</span>
+            </FieldRow>
+            <FieldRow label="Tên đăng nhập" t={t}>{profile?.username || '—'}</FieldRow>
 
             {editing ? (
-              <>
+              <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, py: 2 }}>
                 <TextField label="Họ và tên" size="small" fullWidth value={form.fullName}
                   onChange={(e) => setForm({ ...form, fullName: e.target.value })} />
                 <TextField label="Email" size="small" fullWidth value={form.email}
@@ -229,91 +251,92 @@ export default function StudentProfile() {
                     <MenuItem value="OTHER">Khác</MenuItem>
                   </Select>
                 </FormControl>
-              </>
+              </Box>
             ) : (
               <>
-                <Box>
-                  <Typography variant="caption" sx={{ color: 'text.secondary', mb: 0.5, display: 'block' }}>Email</Typography>
-                  <Typography sx={{ color: 'text.primary' }}>{profile?.email || '—'}</Typography>
-                </Box>
-                <Box>
-                  <Typography variant="caption" sx={{ color: 'text.secondary', mb: 0.5, display: 'block' }}>Ngày sinh</Typography>
-                  <Typography sx={{ color: 'text.primary' }}>{formatDate(profile?.dateOfBirth)}</Typography>
-                </Box>
-                <Box>
-                  <Typography variant="caption" sx={{ color: 'text.secondary', mb: 0.5, display: 'block' }}>Giới tính</Typography>
-                  <Typography sx={{ color: 'text.primary' }}>
-                    {profile?.gender === 'MALE' ? 'Nam' : profile?.gender === 'FEMALE' ? 'Nữ' : profile?.gender === 'OTHER' ? 'Khác' : '—'}
-                  </Typography>
-                </Box>
-                <Box>
-                  <Typography variant="caption" sx={{ color: 'text.secondary', mb: 0.5, display: 'block' }}>Lớp</Typography>
-                  <Typography sx={{ color: 'text.primary' }}>{profile?.classroomName || 'Chưa có lớp'}</Typography>
-                </Box>
+                <FieldRow label="Họ và tên" t={t}>{profile?.fullName || '—'}</FieldRow>
+                <FieldRow label="Email" t={t}>{profile?.email || '—'}</FieldRow>
+                <FieldRow label="Ngày sinh" t={t}>
+                  <span className="tabular">{formatDate(profile?.dateOfBirth)}</span>
+                </FieldRow>
+                <FieldRow label="Giới tính" t={t}>{genderLabel}</FieldRow>
+                <FieldRow label="Lớp" t={t}>{profile?.classroomName || 'Chưa có lớp'}</FieldRow>
               </>
             )}
           </Box>
-        </CardContent>
+        </Box>
       </Card>
 
       {/* Change Password Section */}
-      <Card sx={{ borderRadius: 4, background: theme.palette.mode === 'dark' ? 'rgba(30,30,50,0.7)' : 'rgba(255,255,255,0.85)', backdropFilter: 'blur(20px)', border: '1px solid', borderColor: 'divider' }}>
-        <CardContent sx={{ p: 3 }}>
-          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer' }} onClick={() => setShowPasswordSection(!showPasswordSection)}>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-              <LockRounded sx={{ color: 'primary.main' }} />
-              <Typography variant="h6" fontWeight={700}>Đổi mật khẩu</Typography>
+      <Card>
+        <Box
+          role="button"
+          tabIndex={0}
+          onClick={() => setShowPasswordSection(!showPasswordSection)}
+          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setShowPasswordSection(!showPasswordSection); } }}
+          sx={{
+            display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2,
+            px: 2.5, py: 1.75, cursor: 'pointer',
+            borderBottom: showPasswordSection ? `1px solid ${t.border}` : 0,
+            '&:hover': { backgroundColor: t.subtle },
+          }}
+        >
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25 }}>
+            <LockRounded sx={{ color: t.muted, fontSize: 20 }} />
+            <Box>
+              <Typography variant="h6" component="h2" sx={{ color: t.ink, fontSize: '1.05rem' }}>Đổi mật khẩu</Typography>
+              <Typography variant="caption" sx={{ color: t.muted }}>Nên đổi mật khẩu định kỳ để bảo vệ tài khoản</Typography>
             </Box>
-            <KeyRounded sx={{ color: 'text.secondary', transform: showPasswordSection ? 'rotate(90deg)' : 'none', transition: 'transform 0.3s' }} />
           </Box>
-          <Collapse in={showPasswordSection}>
-            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, mt: 2.5 }}>
-              <TextField label="Mật khẩu hiện tại" size="small" fullWidth
-                type={showCurrent ? 'text' : 'password'}
-                value={pwForm.currentPassword}
-                onChange={(e) => setPwForm({ ...pwForm, currentPassword: e.target.value })}
-                slotProps={{ input: { endAdornment: <InputAdornment position="end"><IconButton size="small" onClick={() => setShowCurrent(!showCurrent)}>{showCurrent ? <VisibilityOffRounded fontSize="small" /> : <VisibilityRounded fontSize="small" />}</IconButton></InputAdornment> } }} />
-              <TextField label="Mật khẩu mới" size="small" fullWidth
-                type={showNew ? 'text' : 'password'}
-                value={pwForm.newPassword}
-                onChange={(e) => setPwForm({ ...pwForm, newPassword: e.target.value })}
-                helperText="Mật khẩu phải có ít nhất 6 ký tự"
-                slotProps={{ input: { endAdornment: <InputAdornment position="end"><IconButton size="small" onClick={() => setShowNew(!showNew)}>{showNew ? <VisibilityOffRounded fontSize="small" /> : <VisibilityRounded fontSize="small" />}</IconButton></InputAdornment> } }} />
-              <TextField label="Xác nhận mật khẩu mới" size="small" fullWidth
-                type={showConfirm ? 'text' : 'password'}
-                value={pwForm.confirmPassword}
-                onChange={(e) => setPwForm({ ...pwForm, confirmPassword: e.target.value })}
-                error={pwForm.confirmPassword !== '' && pwForm.newPassword !== pwForm.confirmPassword}
-                helperText={pwForm.confirmPassword !== '' && pwForm.newPassword !== pwForm.confirmPassword ? 'Mật khẩu không khớp' : ''}
-                slotProps={{ input: { endAdornment: <InputAdornment position="end"><IconButton size="small" onClick={() => setShowConfirm(!showConfirm)}>{showConfirm ? <VisibilityOffRounded fontSize="small" /> : <VisibilityRounded fontSize="small" />}</IconButton></InputAdornment> } }} />
-              <Button
-                variant="contained"
-                disabled={!pwForm.currentPassword || !pwForm.newPassword || pwForm.newPassword !== pwForm.confirmPassword || pwForm.newPassword.length < 6 || pwSaving}
-                onClick={async () => {
-                  setPwSaving(true);
-                  setError('');
-                  try {
-                    await studentService.changePassword({ currentPassword: pwForm.currentPassword, newPassword: pwForm.newPassword });
-                    setSuccess('Đổi mật khẩu thành công!');
-                    setPwForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
-                    setShowPasswordSection(false);
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
-                  } catch (err) {
-                    const msg = err.response?.data?.message || 'Mật khẩu hiện tại không đúng';
-                    setError(msg);
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
-                  } finally { setPwSaving(false); }
-                }}
-                sx={{ alignSelf: 'flex-start', borderRadius: 3, textTransform: 'none', fontWeight: 600, px: 4 }}
-              >
-                {pwSaving ? <CircularProgress size={20} /> : 'Đổi mật khẩu'}
-              </Button>
-            </Box>
-          </Collapse>
-        </CardContent>
+          <ExpandMoreRounded sx={{ color: t.muted, transform: showPasswordSection ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }} />
+        </Box>
+        <Collapse in={showPasswordSection}>
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, p: 2.5, maxWidth: 480 }}>
+            <TextField label="Mật khẩu hiện tại" size="small" fullWidth
+              type={showCurrent ? 'text' : 'password'}
+              value={pwForm.currentPassword}
+              onChange={(e) => setPwForm({ ...pwForm, currentPassword: e.target.value })}
+              slotProps={{ input: { endAdornment: pwToggle(showCurrent, setShowCurrent) } }} />
+            <TextField label="Mật khẩu mới" size="small" fullWidth
+              type={showNew ? 'text' : 'password'}
+              value={pwForm.newPassword}
+              onChange={(e) => setPwForm({ ...pwForm, newPassword: e.target.value })}
+              helperText="Mật khẩu phải có ít nhất 6 ký tự"
+              slotProps={{ input: { endAdornment: pwToggle(showNew, setShowNew) } }} />
+            <TextField label="Xác nhận mật khẩu mới" size="small" fullWidth
+              type={showConfirm ? 'text' : 'password'}
+              value={pwForm.confirmPassword}
+              onChange={(e) => setPwForm({ ...pwForm, confirmPassword: e.target.value })}
+              error={pwForm.confirmPassword !== '' && pwForm.newPassword !== pwForm.confirmPassword}
+              helperText={pwForm.confirmPassword !== '' && pwForm.newPassword !== pwForm.confirmPassword ? 'Mật khẩu không khớp' : ''}
+              slotProps={{ input: { endAdornment: pwToggle(showConfirm, setShowConfirm) } }} />
+            <Button
+              variant="contained"
+              disabled={!pwForm.currentPassword || !pwForm.newPassword || pwForm.newPassword !== pwForm.confirmPassword || pwForm.newPassword.length < 6 || pwSaving}
+              onClick={async () => {
+                setPwSaving(true);
+                setError('');
+                try {
+                  await studentService.changePassword({ currentPassword: pwForm.currentPassword, newPassword: pwForm.newPassword });
+                  setSuccess('Đổi mật khẩu thành công!');
+                  setPwForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
+                  setShowPasswordSection(false);
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                } catch (err) {
+                  const msg = err.response?.data?.message || 'Mật khẩu hiện tại không đúng';
+                  setError(msg);
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                } finally { setPwSaving(false); }
+              }}
+              sx={{ alignSelf: 'flex-start', px: 3 }}
+            >
+              {pwSaving ? <CircularProgress size={20} color="inherit" /> : 'Đổi mật khẩu'}
+            </Button>
+          </Box>
+        </Collapse>
       </Card>
 
-      {/* Avatar Preview Dialog */}
+      {/* Avatar Preview Dialog — nền tối toàn màn hình để xem ảnh */}
       <Dialog
         open={previewOpen}
         onClose={() => setPreviewOpen(false)}
@@ -321,6 +344,7 @@ export default function StudentProfile() {
         PaperProps={{
           sx: {
             background: 'rgba(0,0,0,0.92)',
+            border: 0,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -333,7 +357,7 @@ export default function StudentProfile() {
           onClick={() => setPreviewOpen(false)}
           sx={{
             position: 'absolute', top: 16, right: 16, zIndex: 1,
-            color: '#fff',
+            color: 'common.white',
             backgroundColor: 'rgba(255,255,255,0.15)',
             '&:hover': { backgroundColor: 'rgba(255,255,255,0.3)' },
             width: 44, height: 44,
@@ -350,7 +374,6 @@ export default function StudentProfile() {
             width: '95vw',
             height: '95vh',
             objectFit: 'contain',
-            borderRadius: 2,
           }}
         />
       </Dialog>
@@ -360,5 +383,3 @@ export default function StudentProfile() {
     </Box>
   );
 }
-
-

@@ -5,12 +5,18 @@ echo   QUAN LY HOC TAP - KHOI DONG HE THONG
 echo ============================================
 echo.
 
+rem Thu muc chua file nay (luon co dau \ o cuoi)
+set "ROOT=%~dp0"
+
+rem Neu chua co JAVA_HOME thi dung JDK 22 (build.gradle yeu cau toolchain 22)
+if not defined JAVA_HOME if exist "%USERPROFILE%\.jdks\corretto-22.0.2\bin\java.exe" set "JAVA_HOME=%USERPROFILE%\.jdks\corretto-22.0.2"
+
 echo [1/2] Dang khoi dong Backend (Spring Boot)...
-start "Backend - Spring Boot" cmd /k "cd /d D:\Data\DACN\Student_service && gradlew.bat bootRun"
+start "Backend - Spring Boot" /d "%ROOT%" cmd /k gradlew.bat bootRun
 
 echo [2/2] Dang khoi dong Frontend (Vite)...
 timeout /t 5 /nobreak >nul
-start "Frontend - Vite" cmd /k "cd /d D:\Data\DACN\Student_service\frontend && npm run dev"
+start "Frontend - Vite" /d "%ROOT%frontend" cmd /k npm run dev
 
 echo.
 echo ============================================

@@ -189,6 +189,12 @@ public class TeacherService implements TeacherServiceImp {
                     .orElseThrow(() -> new ApiException(ErrorCode.NO_CURRENT_SEMESTER));
         }
 
+        // Chặn nhập điểm nếu đã qua ngày khóa sổ
+        if (semester.getGradeLockDate() != null
+                && !java.time.LocalDate.now().isBefore(semester.getGradeLockDate())) {
+            throw new ApiException(ErrorCode.GRADE_BOOK_LOCKED);
+        }
+
         for (Grade gradeInput : grades) {
             Student student = studentRepository.findById(gradeInput.getStudent().getId())
                     .orElseThrow(() -> new ApiException(ErrorCode.STUDENT_NOT_FOUND));
@@ -214,6 +220,36 @@ public class TeacherService implements TeacherServiceImp {
 
             gradeRepository.save(grade);
         }
+    }
+
+    /** Xem hồ sơ của một học sinh — phải dạy hoặc chủ nhiệm lớp của HS đó */
+    @Override
+    public Student getStudentProfile(Long teacherUserId, Long studentId) {
+        Teacher teacher = getTeacher(teacherUserId);
+        Student student = studentRepository.findById(studentId)
+                .orElseThrow(() -> new ApiException(ErrorCode.STUDENT_NOT_FOUND));
+        if (student.getClassroom() == null) {
+            throw new ApiException(ErrorCode.STUDENT_NO_CLASS);
+        }
+        checkTeachingClass(teacher, student.getClassroom().getClassId());
+        return student;
+    }
+
+    /** Xem điểm của một học sinh (tất cả môn) theo học kỳ */
+    @Override
+    public List<Grade> getStudentGrades(Long teacherUserId, Long studentId, Long semesterId) {
+        Teacher teacher = getTeacher(teacherUserId);
+        Student student = studentRepository.findById(studentId)
+                .orElseThrow(() -> new ApiException(ErrorCode.STUDENT_NOT_FOUND));
+        if (student.getClassroom() == null) {
+            throw new ApiException(ErrorCode.STUDENT_NO_CLASS);
+        }
+        checkTeachingClass(teacher, student.getClassroom().getClassId());
+        Long resolvedSemesterId = resolveSemesterId(semesterId);
+        if (resolvedSemesterId != null) {
+            return gradeRepository.findByStudent_IdAndSemester_Id(studentId, resolvedSemesterId);
+        }
+        return gradeRepository.findByStudent_Id(studentId);
     }
 
     /** GVCN xem tất cả điểm của học sinh trong lớp chủ nhiệm theo kỳ */

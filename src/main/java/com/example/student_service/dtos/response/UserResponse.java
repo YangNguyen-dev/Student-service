@@ -15,5 +15,9 @@ public class UserResponse {
     Long userId;
     String username;
     String email;
+    String fullName;
     List<String> roles;
+    Boolean isBanned;
+    String status;
+    String requestedRole;
 }

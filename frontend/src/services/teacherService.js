@@ -75,4 +75,30 @@ export const teacherService = {
     const res = await api.get('/teacher/semesters');
     return res.data;
   },
+
+  /** Xem hồ sơ chi tiết một HS (phải dạy/chủ nhiệm lớp đó) */
+  async getStudentProfile(studentId) {
+    const res = await api.get(`/teacher/students/${studentId}`);
+    return res.data;
+  },
+
+  /** Xem điểm của một HS theo kỳ */
+  async getStudentGrades(studentId, semesterId) {
+    const params = semesterId ? { semesterId } : {};
+    const res = await api.get(`/teacher/students/${studentId}/grades`, { params });
+    return res.data;
+  },
+
+  // ===== Hạnh kiểm =====
+
+  async setConduct(data) {
+    const res = await api.post('/conducts/teacher', data);
+    return res.data;
+  },
+
+  async listHomeroomConduct(semesterId) {
+    const params = semesterId ? { semesterId } : {};
+    const res = await api.get('/conducts/teacher/homeroom', { params });
+    return res.data;
+  },
 };

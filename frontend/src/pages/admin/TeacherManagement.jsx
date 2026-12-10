@@ -3,12 +3,13 @@ import useDebounce from '../../hooks/useDebounce';
 import { adminService } from '../../services/adminService';
 import {
   Box, Typography, Card, Table, TableBody, TableCell, TableContainer,
-  TableHead, TableRow, IconButton, Chip, CircularProgress, Alert,
+  TableHead, TableRow, IconButton, CircularProgress, Alert,
   Dialog, DialogTitle, DialogContent, DialogActions, Button, TextField,
   InputAdornment, Avatar, Tooltip, Select, MenuItem, FormControl, InputLabel, TablePagination,
-  useTheme,
 } from '@mui/material';
-import { SearchRounded, PersonRounded, RefreshRounded, LinkRounded } from '@mui/icons-material';
+import { SearchRounded, RefreshRounded, LinkRounded } from '@mui/icons-material';
+import { useTokens } from '../../theme/tokens';
+import { PageHeader, EmptyState, Tag } from '../../components/ui';
 
 const formatDate = (d) => {
   if (!d) return '—';
@@ -18,6 +19,7 @@ const formatDate = (d) => {
 };
 
 export default function TeacherManagement() {
+  const t = useTokens();
   const [teachers, setTeachers] = useState([]);
   const [subjects, setSubjects] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -36,10 +38,10 @@ export default function TeacherManagement() {
     setLoading(true);
     setError('');
     try {
-      const [t, s] = await Promise.all([adminService.getAllTeachers(), adminService.getAllSubjects()]);
-      setTeachers(t);
-      setSubjects(s);
-    } catch (err) {
+      const [tList, sList] = await Promise.all([adminService.getAllTeachers(), adminService.getAllSubjects()]);
+      setTeachers(tList);
+      setSubjects(sList);
+    } catch {
       setError('Không thể tải dữ liệu');
     } finally {
       setLoading(false);
@@ -56,7 +58,7 @@ export default function TeacherManagement() {
       setAssignDialog({ open: false, teacher: null });
       setSelectedSubjectId('');
       fetchData();
-    } catch (err) {
+    } catch {
       setError('Gán môn học thất bại');
     } finally {
       setActionLoading(false);
@@ -64,81 +66,78 @@ export default function TeacherManagement() {
   };
 
   const filtered = teachers.filter(
-    (t) =>
-      (t.fullName || t.username)?.toLowerCase().includes(debouncedSearch.toLowerCase()) ||
-      t.teacherCode?.toLowerCase().includes(debouncedSearch.toLowerCase())
+    (tc) =>
+      (tc.fullName || tc.username)?.toLowerCase().includes(debouncedSearch.toLowerCase()) ||
+      tc.teacherCode?.toLowerCase().includes(debouncedSearch.toLowerCase())
   );
   const paged = filtered.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage);
 
   return (
-    <Box sx={{
-      '@keyframes slideUp': { from: { opacity: 0, transform: 'translateY(20px)' }, to: { opacity: 1, transform: 'none' } },
-      animation: 'slideUp 0.5s ease-out',
-    }}>
-      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 3, flexWrap: 'wrap', gap: 2 }}>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-          <Avatar sx={{ width: 52, height: 52, background: 'linear-gradient(135deg, #10B981, #34D399)', boxShadow: '0 4px 20px rgba(16,185,129,0.3)' }}>
-            <PersonRounded sx={{ fontSize: 28 }} />
-          </Avatar>
-          <Box>
-            <Typography variant="h5" sx={{ color: 'text.primary', fontWeight: 800, letterSpacing: '-0.02em' }}>Quản lý Giáo viên</Typography>
-            <Typography variant="body2" sx={{ color: 'text.secondary' }}>{teachers.length} giáo viên • Phân công môn dạy</Typography>
-          </Box>
-        </Box>
-        <Box sx={{ display: 'flex', gap: 1 }}>
-          <TextField size="small" placeholder="Tìm kiếm..." value={search} onChange={(e) => setSearch(e.target.value)}
-            InputProps={{ startAdornment: <InputAdornment position="start"><SearchRounded sx={{ color: 'text.secondary' }} /></InputAdornment> }}
-            sx={{ width: 240 }}
-          />
-          <Tooltip title="Làm mới"><IconButton onClick={fetchData} sx={{ color: 'text.secondary' }}><RefreshRounded /></IconButton></Tooltip>
-        </Box>
+    <Box>
+      <PageHeader
+        overline="Quản trị · Nhân sự"
+        title="Giáo viên"
+        subtitle={`${teachers.length} giáo viên — tra cứu hồ sơ và phân công môn dạy.`}
+      />
+
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2, flexWrap: 'wrap' }}>
+        <TextField size="small" placeholder="Tìm theo họ tên hoặc mã GV" value={search} onChange={(e) => setSearch(e.target.value)}
+          InputProps={{ startAdornment: <InputAdornment position="start"><SearchRounded fontSize="small" sx={{ color: t.faint }} /></InputAdornment> }}
+          sx={{ width: { xs: '100%', sm: 300 } }}
+        />
+        <Tooltip title="Làm mới">
+          <IconButton onClick={fetchData} size="small" sx={{ color: t.muted }}><RefreshRounded fontSize="small" /></IconButton>
+        </Tooltip>
+        <Typography variant="body2" sx={{ color: t.faint, ml: 'auto' }}>
+          {filtered.length} kết quả
+        </Typography>
       </Box>
 
       {error && <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError('')}>{error}</Alert>}
 
       <Card>
         {loading ? (
-          <Box sx={{ display: 'flex', justifyContent: 'center', p: 6 }}><CircularProgress sx={{ color: '#6C63FF' }} /></Box>
+          <Box sx={{ display: 'flex', justifyContent: 'center', p: 6 }}><CircularProgress size={28} /></Box>
         ) : (
           <>
           <TableContainer>
             <Table>
               <TableHead>
                 <TableRow>
-                  <TableCell sx={{ color: 'text.secondary', fontWeight: 600 }}>Mã GV</TableCell>
-                  <TableCell sx={{ color: 'text.secondary', fontWeight: 600 }}>Họ và Tên</TableCell>
-                  <TableCell sx={{ color: 'text.secondary', fontWeight: 600 }}>Ngày sinh</TableCell>
-                  <TableCell sx={{ color: 'text.secondary', fontWeight: 600 }}>Môn dạy</TableCell>
-                  <TableCell sx={{ color: 'text.secondary', fontWeight: 600 }} align="right">Thao tác</TableCell>
+                  <TableCell>Mã GV</TableCell>
+                  <TableCell>Họ và tên</TableCell>
+                  <TableCell>Ngày sinh</TableCell>
+                  <TableCell>Môn dạy</TableCell>
+                  <TableCell align="right">Thao tác</TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
                 {filtered.length === 0 ? (
-                  <TableRow><TableCell colSpan={5} align="center" sx={{ py: 6, color: 'text.secondary' }}>Không có dữ liệu</TableCell></TableRow>
+                  <TableRow><TableCell colSpan={5} sx={{ p: 0 }}><EmptyState title="Không có dữ liệu" /></TableCell></TableRow>
                 ) : (
-                  paged.map((t) => (
-                    <TableRow key={t.id} hover sx={{ '&:hover': { backgroundColor: 'rgba(0,0,0,0.02)' } }}>
-                      <TableCell sx={{ color: 'text.secondary' }}>{t.teacherCode || '—'}</TableCell>
+                  paged.map((tc) => (
+                    <TableRow key={tc.id} hover>
+                      <TableCell className="tabular" sx={{ color: t.muted }}>{tc.teacherCode || '—'}</TableCell>
                       <TableCell>
                         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-                          <Avatar sx={{ width: 32, height: 32, fontSize: 14, backgroundColor: '#4CAF5022', color: '#4CAF50' }}>
-                            {(t.fullName || t.username)?.charAt(0)?.toUpperCase() || 'T'}
+                          <Avatar sx={{ width: 30, height: 30, fontSize: 13, fontWeight: 600, backgroundColor: t.primarySoft, color: t.primary }}>
+                            {(tc.fullName || tc.username)?.charAt(0)?.toUpperCase() || 'T'}
                           </Avatar>
-                          <Typography sx={{ color: 'text.primary', fontWeight: 500 }}>{t.fullName || t.username}</Typography>
+                          <Typography variant="body2" sx={{ color: t.ink, fontWeight: 500 }}>{tc.fullName || tc.username}</Typography>
                         </Box>
                       </TableCell>
-                      <TableCell sx={{ color: 'text.secondary' }}>{formatDate(t.dateOfBirth)}</TableCell>
+                      <TableCell className="tabular" sx={{ color: t.muted }}>{formatDate(tc.dateOfBirth)}</TableCell>
                       <TableCell>
-                        {t.subject?.subjectName ? (
-                          <Chip label={t.subject.subjectName} size="small" sx={{ backgroundColor: '#6C63FF18', color: '#6C63FF', border: '1px solid #6C63FF33' }} />
+                        {tc.subject?.subjectName ? (
+                          <Tag tone="primary">{tc.subject.subjectName}</Tag>
                         ) : (
-                          <Chip label="Chưa phân công" size="small" sx={{ backgroundColor: 'rgba(0,0,0,0.04)', color: 'text.secondary' }} />
+                          <Tag tone="muted">Chưa phân công</Tag>
                         )}
                       </TableCell>
                       <TableCell align="right">
                         <Tooltip title="Gán môn dạy">
-                          <IconButton size="small" onClick={() => { setAssignDialog({ open: true, teacher: t }); setSelectedSubjectId(''); }}
-                            sx={{ color: 'text.secondary', '&:hover': { color: '#6C63FF', backgroundColor: 'rgba(108,99,255,0.08)' } }}>
+                          <IconButton size="small" onClick={() => { setAssignDialog({ open: true, teacher: tc }); setSelectedSubjectId(''); }}
+                            sx={{ color: t.muted, '&:hover': { color: t.primary } }}>
                             <LinkRounded fontSize="small" />
                           </IconButton>
                         </Tooltip>
@@ -153,7 +152,6 @@ export default function TeacherManagement() {
             component="div" count={filtered.length} page={page}
             onPageChange={(e, p) => { setPage(p); document.getElementById('main-scroll-container')?.scrollTo({ top: 0, behavior: 'smooth' }); }} rowsPerPage={rowsPerPage}
             rowsPerPageOptions={[25]} labelDisplayedRows={({ from, to, count }) => `${from}-${to} / ${count}`}
-            sx={{ color: 'text.secondary', borderTop: '1px solid rgba(0,0,0,0.06)' }}
           />
           </>
         )}
@@ -161,10 +159,10 @@ export default function TeacherManagement() {
 
       {/* Assign Subject Dialog */}
       <Dialog open={assignDialog.open} onClose={() => setAssignDialog({ open: false, teacher: null })} maxWidth="xs" fullWidth>
-        <DialogTitle sx={{ color: 'text.primary' }}>Gán môn dạy cho giáo viên</DialogTitle>
+        <DialogTitle>Gán môn dạy cho giáo viên</DialogTitle>
         <DialogContent>
-          <Typography sx={{ color: 'text.secondary', mb: 2 }}>
-            Giáo viên: <strong style={{ color: 'text.primary' }}>{assignDialog.teacher?.fullName || assignDialog.teacher?.username}</strong>
+          <Typography variant="body2" sx={{ color: t.muted, mb: 2 }}>
+            Giáo viên: <Box component="strong" sx={{ color: t.ink }}>{assignDialog.teacher?.fullName || assignDialog.teacher?.username}</Box>
           </Typography>
           <FormControl fullWidth size="small">
             <InputLabel>Chọn môn</InputLabel>
@@ -176,7 +174,7 @@ export default function TeacherManagement() {
           </FormControl>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setAssignDialog({ open: false, teacher: null })} sx={{ color: 'text.secondary' }}>Hủy</Button>
+          <Button onClick={() => setAssignDialog({ open: false, teacher: null })} sx={{ color: t.muted }}>Hủy</Button>
           <Button onClick={handleAssign} variant="contained" disabled={!selectedSubjectId || actionLoading}>
             {actionLoading ? <CircularProgress size={20} /> : 'Gán môn'}
           </Button>
@@ -185,4 +183,3 @@ export default function TeacherManagement() {
     </Box>
   );
 }
-

@@ -2,13 +2,15 @@ import { useState, useEffect } from 'react';
 import { teacherService } from '../../services/teacherService';
 import {
   Box, Typography, Card, CardContent, Table, TableBody, TableCell, TableContainer,
-  TableHead, TableRow, CircularProgress, Alert, Avatar, Chip, Button, Grid,
-  Dialog, DialogTitle, DialogContent, DialogActions, TextField, IconButton, Tooltip,
-  useTheme, MenuItem,
+  TableHead, TableRow, CircularProgress, Alert, Button, Grid,
+  Dialog, DialogTitle, DialogContent, DialogActions, TextField, MenuItem,
 } from '@mui/material';
 import {
-  ClassRounded, VisibilityRounded, GradeRounded, ArrowBackRounded, SaveRounded,
+  VisibilityRounded, GradeRounded, ArrowBackRounded, SaveRounded,
 } from '@mui/icons-material';
+import { useTokens, gradeColor } from '../../theme/tokens';
+import { PageHeader, EmptyState } from '../../components/ui';
+import { genderLabel } from '../../constants';
 
 const formatDate = (d) => {
   if (!d) return '—';
@@ -17,7 +19,16 @@ const formatDate = (d) => {
   return d;
 };
 
+// Các cột điểm của sổ điểm (nhãn ngắn + tên đầy đủ hiện khi rê chuột)
+const SCORE_COLUMNS = [
+  { field: 'oralScore', short: 'TX 1', full: 'Thường xuyên 1' },
+  { field: 'quiz15Score', short: 'TX 2', full: 'Thường xuyên 2' },
+  { field: 'midtermScore', short: 'GK', full: 'Giữa kỳ' },
+  { field: 'finalScore', short: 'CK', full: 'Cuối kỳ' },
+];
+
 export default function TeacherTeaching() {
+  const t = useTokens();
   const [classrooms, setClassrooms] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -29,6 +40,7 @@ export default function TeacherTeaching() {
   const [gradeDialog, setGradeDialog] = useState({ open: false });
   const [gradeInputs, setGradeInputs] = useState([]);
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState('');
   const [success, setSuccess] = useState('');
   const [semesters, setSemesters] = useState([]);
   const [selectedSemester, setSelectedSemester] = useState('');
@@ -107,6 +119,7 @@ export default function TeacherTeaching() {
         midtermScore: existing?.midtermScore ?? '', finalScore: existing?.finalScore ?? '',
       };
     }));
+    setSaveError('');
     setGradeDialog({ open: true });
   };
 
@@ -116,7 +129,8 @@ export default function TeacherTeaching() {
   };
 
   const handleSaveGrades = async () => {
-    setSaving(true); setError('');
+    if (gradeLocked) return;
+    setSaving(true); setError(''); setSaveError('');
     try {
       const payload = gradeInputs
         .filter((g) => g.oralScore !== '' || g.quiz15Score !== '' || g.midtermScore !== '' || g.finalScore !== '')
@@ -132,192 +146,237 @@ export default function TeacherTeaching() {
       setSuccess('Nhập điểm thành công!');
       setTimeout(() => setSuccess(''), 3000);
       viewGrades(selectedClass);
-    } catch { setError('Nhập điểm thất bại'); }
+    } catch (err) {
+      // Giữ hộp thoại mở để không mất điểm vừa nhập; hiện lỗi thật từ server (vd: sổ điểm đã khóa)
+      setSaveError(err.response?.data?.message || 'Nhập điểm thất bại');
+    }
     finally { setSaving(false); }
   };
 
+  const currentSem = semesters.find(s => s.id === selectedSemester);
+  const semLabel = currentSem ? `${currentSem.name} — ${currentSem.academicYearName}` : '';
+  // Không chọn học kỳ → BE ghi điểm vào học kỳ hiện tại, nên kiểm tra khóa sổ theo học kỳ đó
+  const lockSem = currentSem || semesters.find(s => s.isCurrent);
+  const gradeLocked = !!lockSem?.isGradeLocked;
+  const lockSemLabel = lockSem ? `${lockSem.name} — ${lockSem.academicYearName}` : '';
+
+  // Bảng kẻ ô như sổ điểm giấy
+  const ruledTable = {
+    '& .MuiTableCell-root': { borderRight: `1px solid ${t.border}` },
+    '& .MuiTableCell-root:last-of-type': { borderRight: 0 },
+  };
+
+  const lockNotice = gradeLocked ? (
+    <Alert severity="warning" variant="outlined" sx={{ mb: 2, borderColor: t.border, color: t.ink, backgroundColor: t.paper }}>
+      {lockSemLabel} đã khóa sổ điểm{lockSem.gradeLockDate ? ` (từ ngày ${formatDate(lockSem.gradeLockDate)})` : ''}. Không thể nhập hoặc sửa điểm.
+    </Alert>
+  ) : null;
+
+  const semesterSelect = (onChange, minWidth = 220) => semesters.length > 0 && (
+    <TextField select label="Học kỳ" value={selectedSemester} size="small"
+      onChange={onChange}
+      sx={{ minWidth }}>
+      {semesters.map(s => (
+        <MenuItem key={s.id} value={s.id}>
+          {s.name} — {s.academicYearName}{s.isCurrent ? ' (hiện tại)' : ''}
+        </MenuItem>
+      ))}
+    </TextField>
+  );
+
+  const backButton = (
+    <Button variant="outlined" startIcon={<ArrowBackRounded />} onClick={() => setView('list')} sx={{ color: t.muted }}>
+      Danh sách lớp
+    </Button>
+  );
+
   if (loading) return (
     <Box sx={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', p: 8, gap: 2 }}>
-      <CircularProgress sx={{ color: '#06B6D4' }} size={48} />
-      <Typography variant="body2" sx={{ color: 'text.secondary' }}>Đang tải lớp học...</Typography>
+      <CircularProgress size={32} />
+      <Typography variant="body2" sx={{ color: t.muted }}>Đang tải lớp học...</Typography>
     </Box>
   );
 
+  const loadingBox = <Box sx={{ p: 6, textAlign: 'center' }}><CircularProgress size={28} /></Box>;
+
   return (
-    <Box sx={{
-      '@keyframes slideUp': { from: { opacity: 0, transform: 'translateY(20px)' }, to: { opacity: 1, transform: 'none' } },
-      animation: 'slideUp 0.5s ease-out',
-    }}>
+    <Box>
+      {view === 'list' && (
+        <PageHeader
+          overline="Giáo viên · Giảng dạy"
+          title="Lớp dạy học"
+          subtitle={`${classrooms.length} lớp · Quản lý danh sách và sổ điểm${semLabel ? ` · ${semLabel}` : ''}`}
+          actions={semesterSelect((e) => setSelectedSemester(e.target.value))}
+        />
+      )}
+      {view === 'students' && (
+        <PageHeader
+          overline="Giáo viên · Giảng dạy"
+          title={`Học sinh lớp ${selectedClass?.classroomName || ''}`}
+          subtitle={`Sĩ số: ${students.length} học sinh`}
+          actions={<>
+            {backButton}
+            <Button variant="contained" startIcon={<GradeRounded />} onClick={() => viewGrades(selectedClass)}>Xem điểm</Button>
+          </>}
+        />
+      )}
+      {view === 'grades' && (
+        <PageHeader
+          overline="Giáo viên · Sổ điểm"
+          title={`Điểm lớp ${selectedClass?.classroomName || ''}`}
+          subtitle={semLabel ? `Học kỳ đang xem: ${semLabel}` : undefined}
+          actions={<>
+            {backButton}
+            {semesterSelect((e) => { setSelectedSemester(e.target.value); if (selectedClass) viewGrades(selectedClass); }, 200)}
+            <Button variant="contained" startIcon={<GradeRounded />} onClick={openGradeInput} disabled={gradeLocked}>
+              {gradeLocked ? 'Sổ điểm đã khóa' : 'Nhập / Sửa điểm'}
+            </Button>
+          </>}
+        />
+      )}
+
       {error && <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError('')}>{error}</Alert>}
       {success && <Alert severity="success" sx={{ mb: 2 }}>{success}</Alert>}
 
       {view === 'list' && (
-        <>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 3, flexWrap: 'wrap' }}>
-            <Avatar sx={{ width: 52, height: 52, background: 'linear-gradient(135deg, #06B6D4, #6C63FF)', boxShadow: '0 4px 20px rgba(6,182,212,0.3)' }}>
-              <ClassRounded sx={{ fontSize: 28 }} />
-            </Avatar>
-            <Box>
-              <Typography variant="h5" sx={{ color: 'text.primary', fontWeight: 800, letterSpacing: '-0.02em' }}>Lớp dạy học</Typography>
-              <Typography variant="body2" sx={{ color: 'text.secondary' }}>{classrooms.length} lớp • Quản lý điểm và danh sách</Typography>
-            </Box>
-            <Box sx={{ flex: 1 }} />
-            {semesters.length > 0 && (
-              <TextField select label="Học kỳ" value={selectedSemester} size="small"
-                onChange={(e) => setSelectedSemester(e.target.value)}
-                sx={{ minWidth: 200 }}>
-                {semesters.map(s => (
-                  <MenuItem key={s.id} value={s.id}>
-                    {s.name} — {s.academicYearName}{s.isCurrent ? ' ⭐' : ''}
-                  </MenuItem>
-                ))}
-              </TextField>
-            )}
-          </Box>
+        classrooms.length === 0 ? (
+          <Card><EmptyState title="Chưa được phân công lớp dạy" /></Card>
+        ) : (
           <Grid container spacing={2}>
-            {classrooms.map((c, i) => (
+            {classrooms.map((c) => (
               <Grid size={{ xs: 12, sm: 6, md: 4 }} key={c.classId}>
-                <Card sx={{
-                  borderRadius: 3, overflow: 'hidden', position: 'relative',
-                  animation: `slideUp 0.5s ease-out ${i * 0.1}s both`,
-                  transition: 'all 0.35s cubic-bezier(0.4, 0, 0.2, 1)',
-                  '&::before': { content: '""', position: 'absolute', top: 0, left: 0, width: '100%', height: 3, background: `linear-gradient(90deg, #06B6D4, #6C63FF)`, opacity: 0, transition: 'opacity 0.3s' },
-                  '&:hover': { transform: 'translateY(-6px)', boxShadow: '0 12px 35px rgba(108,99,255,0.15)', '&::before': { opacity: 1 } },
-                }}>
-                  <CardContent sx={{ p: 3 }}>
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 2 }}>
-                      <Avatar sx={{ width: 42, height: 42, background: '#06B6D415', color: '#06B6D4' }}><ClassRounded /></Avatar>
-                      <Box>
-                        <Typography variant="h6" sx={{ color: 'text.primary', fontWeight: 700 }}>{c.classroomName}</Typography>
-                        {c.homeroomTeacher && <Typography variant="caption" sx={{ color: 'text.secondary' }}>GVCN: {c.homeroomTeacher}</Typography>}
-                      </Box>
-                    </Box>
-                    <Box sx={{ display: 'flex', gap: 1 }}>
-                      <Button size="small" startIcon={<VisibilityRounded />} onClick={() => viewStudents(c)} sx={{ color: '#6C63FF', fontWeight: 600 }}>Danh sách</Button>
-                      <Button size="small" startIcon={<GradeRounded />} onClick={() => viewGrades(c)} sx={{ color: '#10B981', fontWeight: 600 }}>Điểm</Button>
+                <Card sx={{ height: '100%', '&:hover': { borderColor: t.primary } }}>
+                  <CardContent>
+                    <Typography variant="overline" component="div" sx={{ color: t.muted }}>Lớp</Typography>
+                    <Typography variant="h5" sx={{ color: t.ink, lineHeight: 1.2 }}>{c.classroomName}</Typography>
+                    <Typography variant="body2" sx={{ color: t.muted, mt: 0.5, minHeight: 20 }}>
+                      {c.homeroomTeacher ? `GVCN: ${c.homeroomTeacher}` : ''}
+                    </Typography>
+                    <Box sx={{ display: 'flex', gap: 1, mt: 2, pt: 1.5, borderTop: `1px solid ${t.border}` }}>
+                      <Button size="small" startIcon={<VisibilityRounded />} onClick={() => viewStudents(c)}>Danh sách</Button>
+                      <Button size="small" startIcon={<GradeRounded />} onClick={() => viewGrades(c)}>Điểm</Button>
                     </Box>
                   </CardContent>
                 </Card>
               </Grid>
             ))}
           </Grid>
-        </>
+        )
       )}
 
       {view === 'students' && (
-        <>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 3 }}>
-            <IconButton onClick={() => setView('list')} sx={{ color: 'text.secondary' }}><ArrowBackRounded /></IconButton>
-            <Typography variant="h5" sx={{ color: 'text.primary', fontWeight: 700 }}>Học sinh lớp {selectedClass?.classroomName}</Typography>
-            <Box sx={{ flex: 1 }} />
-            <Button variant="contained" startIcon={<GradeRounded />} onClick={() => viewGrades(selectedClass)} sx={{ background: 'linear-gradient(135deg, #10B981, #059669)' }}>Xem điểm</Button>
-          </Box>
-          <Card>
-            {detailLoading ? <Box sx={{ p: 6, textAlign: 'center' }}><CircularProgress sx={{ color: '#6C63FF' }} /></Box> : (
-              <TableContainer><Table>
-                <TableHead><TableRow>
-                  <TableCell sx={{ color: 'text.secondary', fontWeight: 600 }}>STT</TableCell>
-                  <TableCell sx={{ color: 'text.secondary', fontWeight: 600 }}>Mã HS</TableCell>
-                  <TableCell sx={{ color: 'text.secondary', fontWeight: 600 }}>Họ và Tên</TableCell>
-                  <TableCell sx={{ color: 'text.secondary', fontWeight: 600 }}>Giới tính</TableCell>
-                  <TableCell sx={{ color: 'text.secondary', fontWeight: 600 }}>Ngày sinh</TableCell>
-                  <TableCell sx={{ color: 'text.secondary', fontWeight: 600 }}>Email</TableCell>
-                </TableRow></TableHead>
-                <TableBody>
-                  {students.length === 0 ? <TableRow><TableCell colSpan={6} align="center" sx={{ py: 6, color: 'text.secondary' }}>Không có học sinh</TableCell></TableRow> :
-                    students.map((s, idx) => (
-                      <TableRow key={s.studentId} hover>
-                        <TableCell sx={{ color: 'text.secondary' }}>{idx + 1}</TableCell>
-                        <TableCell sx={{ color: 'text.secondary' }}>{s.studentCode || '—'}</TableCell>
-                        <TableCell sx={{ color: 'text.primary', fontWeight: 500 }}>{s.fullName || s.username}</TableCell>
-                        <TableCell sx={{ color: 'text.secondary' }}>{s.gender === 'MALE' ? 'Nam' : s.gender === 'FEMALE' ? 'Nữ' : '—'}</TableCell>
-                        <TableCell sx={{ color: 'text.secondary' }}>{formatDate(s.dateOfBirth)}</TableCell>
-                        <TableCell sx={{ color: 'text.secondary' }}>{s.email || '—'}</TableCell>
-                      </TableRow>
-                    ))}
-                </TableBody>
-              </Table></TableContainer>
-            )}
-          </Card>
-        </>
+        <Card>
+          {detailLoading ? loadingBox : (
+            <TableContainer><Table sx={ruledTable}>
+              <TableHead><TableRow>
+                <TableCell align="center" sx={{ width: 56 }}>STT</TableCell>
+                <TableCell>Mã HS</TableCell>
+                <TableCell>Họ và tên</TableCell>
+                <TableCell align="center">Giới tính</TableCell>
+                <TableCell align="center">Ngày sinh</TableCell>
+                <TableCell>Email</TableCell>
+              </TableRow></TableHead>
+              <TableBody>
+                {students.length === 0 ? <TableRow><TableCell colSpan={6} align="center" sx={{ py: 6, color: t.muted }}>Không có học sinh</TableCell></TableRow> :
+                  students.map((s, idx) => (
+                    <TableRow key={s.studentId} hover>
+                      <TableCell align="center" className="tabular" sx={{ color: t.muted }}>{idx + 1}</TableCell>
+                      <TableCell className="tabular" sx={{ color: t.muted }}>{s.studentCode || '—'}</TableCell>
+                      <TableCell sx={{ color: t.ink, fontWeight: 500 }}>{s.fullName || s.username}</TableCell>
+                      <TableCell align="center" sx={{ color: t.muted }}>{genderLabel(s.gender)}</TableCell>
+                      <TableCell align="center" className="tabular" sx={{ color: t.muted }}>{formatDate(s.dateOfBirth)}</TableCell>
+                      <TableCell sx={{ color: t.muted }}>{s.email || '—'}</TableCell>
+                    </TableRow>
+                  ))}
+              </TableBody>
+            </Table></TableContainer>
+          )}
+        </Card>
       )}
 
       {view === 'grades' && (
         <>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 3, flexWrap: 'wrap' }}>
-            <IconButton onClick={() => setView('list')} sx={{ color: 'text.secondary' }}><ArrowBackRounded /></IconButton>
-            <Typography variant="h5" sx={{ color: 'text.primary', fontWeight: 700 }}>Điểm lớp {selectedClass?.classroomName}</Typography>
-            <Box sx={{ flex: 1 }} />
-            {semesters.length > 0 && (
-              <TextField select label="Học kỳ" value={selectedSemester} size="small"
-                onChange={(e) => { setSelectedSemester(e.target.value); if (selectedClass) viewGrades(selectedClass); }}
-                sx={{ minWidth: 180 }}>
-                {semesters.map(s => (
-                  <MenuItem key={s.id} value={s.id}>
-                    {s.name} — {s.academicYearName}{s.isCurrent ? ' ⭐' : ''}
-                  </MenuItem>
-                ))}
-              </TextField>
-            )}
-            <Button variant="contained" startIcon={<GradeRounded />} onClick={openGradeInput}>Nhập / Sửa điểm</Button>
-          </Box>
+          {lockNotice}
           <Card>
-            {detailLoading ? <Box sx={{ p: 6, textAlign: 'center' }}><CircularProgress sx={{ color: '#6C63FF' }} /></Box> : (
-              <TableContainer><Table>
+            {detailLoading ? loadingBox : (
+              <TableContainer><Table sx={ruledTable}>
                 <TableHead><TableRow>
-                  <TableCell sx={{ color: 'text.secondary', fontWeight: 600 }}>STT</TableCell>
-                  <TableCell sx={{ color: 'text.secondary', fontWeight: 600 }}>Mã HS</TableCell>
-                  <TableCell sx={{ color: 'text.secondary', fontWeight: 600 }}>Họ và Tên</TableCell>
-                  <TableCell sx={{ color: 'text.secondary', fontWeight: 600 }}>Thường Xuyên 1</TableCell>
-                  <TableCell sx={{ color: 'text.secondary', fontWeight: 600 }}>Thường Xuyên 2</TableCell>
-                  <TableCell sx={{ color: 'text.secondary', fontWeight: 600 }}>Giữa Kỳ</TableCell>
-                  <TableCell sx={{ color: 'text.secondary', fontWeight: 600 }}>Cuối Kỳ</TableCell>
-                  <TableCell sx={{ color: 'text.secondary', fontWeight: 600 }}>Trung Bình</TableCell>
+                  <TableCell align="center" sx={{ width: 56 }}>STT</TableCell>
+                  <TableCell>Mã HS</TableCell>
+                  <TableCell>Họ và tên</TableCell>
+                  {SCORE_COLUMNS.map(c => (
+                    <TableCell key={c.field} align="center" title={c.full} sx={{ width: 80 }}>{c.short}</TableCell>
+                  ))}
+                  <TableCell align="center" title="Trung bình" sx={{ width: 80 }}>TB</TableCell>
                 </TableRow></TableHead>
                 <TableBody>
-                  {grades.length === 0 ? <TableRow><TableCell colSpan={8} align="center" sx={{ py: 6, color: 'text.secondary' }}>Không có học sinh</TableCell></TableRow> :
+                  {grades.length === 0 ? <TableRow><TableCell colSpan={8} align="center" sx={{ py: 6, color: t.muted }}>Không có học sinh</TableCell></TableRow> :
                     grades.map((g, i) => (
                       <TableRow key={g.studentId} hover>
-                        <TableCell sx={{ color: 'text.secondary' }}>{i + 1}</TableCell>
-                        <TableCell sx={{ color: 'text.secondary' }}>{g.studentCode || '—'}</TableCell>
-                        <TableCell sx={{ color: 'text.primary', fontWeight: 500 }}>{g.studentName}</TableCell>
-                        <TableCell sx={{ color: 'text.secondary' }}>{g.oralScore ?? '—'}</TableCell>
-                        <TableCell sx={{ color: 'text.secondary' }}>{g.quiz15Score ?? '—'}</TableCell>
-                        <TableCell sx={{ color: 'text.secondary' }}>{g.midtermScore ?? '—'}</TableCell>
-                        <TableCell sx={{ color: 'text.secondary' }}>{g.finalScore ?? '—'}</TableCell>
-                        <TableCell sx={{ color: g.averageScore >= 5 ? '#4CAF50' : g.averageScore != null ? '#FF5252' : '#6B7280', fontWeight: 700 }}>{g.averageScore != null ? g.averageScore.toFixed(2) : '—'}</TableCell>
+                        <TableCell align="center" className="tabular" sx={{ color: t.muted }}>{i + 1}</TableCell>
+                        <TableCell className="tabular" sx={{ color: t.muted }}>{g.studentCode || '—'}</TableCell>
+                        <TableCell sx={{ color: t.ink, fontWeight: 500 }}>{g.studentName}</TableCell>
+                        {SCORE_COLUMNS.map(c => (
+                          <TableCell key={c.field} align="center" className="tabular" sx={{ color: g[c.field] != null ? t.ink : t.faint }}>
+                            {g[c.field] ?? '—'}
+                          </TableCell>
+                        ))}
+                        <TableCell align="center" className="tabular" sx={{ color: gradeColor(g.averageScore, t), fontWeight: 700 }}>
+                          {g.averageScore != null ? g.averageScore.toFixed(2) : '—'}
+                        </TableCell>
                       </TableRow>
                     ))}
                 </TableBody>
               </Table></TableContainer>
             )}
           </Card>
+          <Typography variant="caption" sx={{ color: t.faint, display: 'block', mt: 1 }}>
+            TX: điểm thường xuyên · GK: giữa kỳ · CK: cuối kỳ · TB: trung bình (điểm dưới 5 ghi màu đỏ).
+          </Typography>
         </>
       )}
 
       {/* Grade Input Dialog */}
       <Dialog open={gradeDialog.open} onClose={() => setGradeDialog({ open: false })} maxWidth="md" fullWidth>
-        <DialogTitle sx={{ color: 'text.primary' }}>Nhập điểm - {selectedClass?.classroomName}</DialogTitle>
+        <DialogTitle>
+          Nhập điểm — lớp {selectedClass?.classroomName}
+          {semLabel && (
+            <Typography component="div" variant="body2" sx={{ color: t.muted, fontFamily: 'inherit', mt: 0.25 }}>
+              {semLabel}
+            </Typography>
+          )}
+        </DialogTitle>
         <DialogContent>
-          <TableContainer><Table size="small">
+          {lockNotice}
+          {saveError && <Alert severity="error" sx={{ mb: 2 }} onClose={() => setSaveError('')}>{saveError}</Alert>}
+          <TableContainer sx={{ border: `1px solid ${t.border}` }}><Table size="small" sx={ruledTable}>
             <TableHead><TableRow>
-              <TableCell sx={{ color: 'text.secondary' }}>STT</TableCell>
-              <TableCell sx={{ color: 'text.secondary' }}>Mã HS</TableCell>
-              <TableCell sx={{ color: 'text.secondary' }}>Họ và Tên</TableCell>
-              <TableCell sx={{ color: 'text.secondary' }}>Thường Xuyên 1</TableCell>
-              <TableCell sx={{ color: 'text.secondary' }}>Thường Xuyên 2</TableCell>
-              <TableCell sx={{ color: 'text.secondary' }}>Giữa Kỳ</TableCell>
-              <TableCell sx={{ color: 'text.secondary' }}>Cuối Kỳ</TableCell>
+              <TableCell align="center" sx={{ width: 48 }}>STT</TableCell>
+              <TableCell>Mã HS</TableCell>
+              <TableCell>Họ và tên</TableCell>
+              {SCORE_COLUMNS.map(c => (
+                <TableCell key={c.field} align="center" title={c.full}>{c.short}</TableCell>
+              ))}
             </TableRow></TableHead>
             <TableBody>
               {gradeInputs.map((g, i) => (
                 <TableRow key={g.studentId}>
-                  <TableCell sx={{ color: 'text.secondary' }}>{i + 1}</TableCell>
-                  <TableCell sx={{ color: 'text.secondary' }}>{g.studentCode || '—'}</TableCell>
-                  <TableCell sx={{ color: 'text.primary' }}>{g.fullName}</TableCell>
-                  {['oralScore', 'quiz15Score', 'midtermScore', 'finalScore'].map((f) => (
-                    <TableCell key={f}><TextField size="small" type="number" value={g[f]} onChange={(e) => handleGradeChange(i, f, e.target.value)}
-                      inputProps={{ min: 0, max: 10, step: 0.1 }} sx={{ width: 80 }} /></TableCell>
+                  <TableCell align="center" className="tabular" sx={{ color: t.muted }}>{i + 1}</TableCell>
+                  <TableCell className="tabular" sx={{ color: t.muted }}>{g.studentCode || '—'}</TableCell>
+                  <TableCell sx={{ color: t.ink }}>{g.fullName}</TableCell>
+                  {SCORE_COLUMNS.map(({ field: f }) => (
+                    <TableCell key={f} align="center" sx={{ py: 0.5, px: 1 }}>
+                      <TextField size="small" type="number" value={g[f]} onChange={(e) => handleGradeChange(i, f, e.target.value)}
+                        disabled={gradeLocked}
+                        inputProps={{ min: 0, max: 10, step: 0.1, className: 'tabular' }}
+                        sx={{
+                          width: 72,
+                          '& .MuiOutlinedInput-input': {
+                            py: 0.6, px: 1, textAlign: 'center', fontSize: '0.875rem',
+                            color: g[f] !== '' && Number(g[f]) < 5 ? t.accent : t.ink,
+                          },
+                        }} />
+                    </TableCell>
                   ))}
                 </TableRow>
               ))}
@@ -325,8 +384,8 @@ export default function TeacherTeaching() {
           </Table></TableContainer>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setGradeDialog({ open: false })} sx={{ color: 'text.secondary' }}>Hủy</Button>
-          <Button onClick={handleSaveGrades} variant="contained" startIcon={<SaveRounded />} disabled={saving}>
+          <Button onClick={() => setGradeDialog({ open: false })} sx={{ color: t.muted }}>Hủy</Button>
+          <Button onClick={handleSaveGrades} variant="contained" startIcon={<SaveRounded />} disabled={saving || gradeLocked}>
             {saving ? <CircularProgress size={20} /> : 'Lưu điểm'}
           </Button>
         </DialogActions>
@@ -334,4 +393,3 @@ export default function TeacherTeaching() {
     </Box>
   );
 }
-

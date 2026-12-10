@@ -131,4 +131,21 @@ public class TeacherController {
                 .map(userMapper::toSemesterResponse)
                 .collect(Collectors.toList());
     }
+
+    // 🔹 Xem hồ sơ chi tiết của 1 học sinh (phải dạy hoặc chủ nhiệm lớp của HS)
+    @GetMapping("/students/{studentId}")
+    public StudentResponse getStudentProfile(Authentication authentication, @PathVariable Long studentId) {
+        return userMapper.toStudentResponse(
+                teacherService.getStudentProfile(getUserId(authentication), studentId));
+    }
+
+    // 🔹 Xem điểm của 1 học sinh theo học kỳ
+    @GetMapping("/students/{studentId}/grades")
+    public List<GradeResponse> getStudentGrades(Authentication authentication,
+                                                 @PathVariable Long studentId,
+                                                 @RequestParam(required = false) Long semesterId) {
+        return teacherService.getStudentGrades(getUserId(authentication), studentId, semesterId).stream()
+                .map(userMapper::toGradeResponse)
+                .collect(Collectors.toList());
+    }
 }
