@@ -5,11 +5,12 @@ import {
   Box, Typography, Card, Table, TableBody, TableCell, TableContainer,
   TableHead, TableRow, IconButton, CircularProgress, Alert,
   Dialog, DialogTitle, DialogContent, DialogActions, Button, TextField,
-  InputAdornment, Tooltip, TablePagination,
+  InputAdornment, Tooltip, TablePagination, MenuItem,
 } from '@mui/material';
 import { SearchRounded, RefreshRounded, AddRounded, EditRounded, DeleteRounded } from '@mui/icons-material';
 import { useTokens } from '../../theme/tokens';
-import { PageHeader, EmptyState } from '../../components/ui';
+import { PageHeader, EmptyState, Tag } from '../../components/ui';
+import { ROOM_TYPES } from '../../components/featureUtils';
 
 export default function SubjectManagement() {
   const t = useTokens();
@@ -18,7 +19,7 @@ export default function SubjectManagement() {
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
   const [formDialog, setFormDialog] = useState({ open: false, subject: null, mode: 'create' });
-  const [formData, setFormData] = useState({ subjectName: '' });
+  const [formData, setFormData] = useState({ subjectName: '', requiredRoomType: '' });
   const [deleteDialog, setDeleteDialog] = useState({ open: false, subject: null });
   const [actionLoading, setActionLoading] = useState(false);
   const [page, setPage] = useState(0);
@@ -39,9 +40,9 @@ export default function SubjectManagement() {
     if (!formData.subjectName.trim()) return;
     setActionLoading(true);
     try {
-      if (formDialog.mode === 'create') await adminService.createSubject(formData);
-      else await adminService.updateSubject(formDialog.subject.subjectId, formData);
-      setFormDialog({ open: false, subject: null, mode: 'create' }); setFormData({ subjectName: '' }); fetchData();
+      if (formDialog.mode === 'create') await adminService.createSubject({ ...formData, requiredRoomType: formData.requiredRoomType || null });
+      else await adminService.updateSubject(formDialog.subject.subjectId, { ...formData, requiredRoomType: formData.requiredRoomType || null });
+      setFormDialog({ open: false, subject: null, mode: 'create' }); setFormData({ subjectName: '', requiredRoomType: '' }); fetchData();
     } catch { setError('Lưu thất bại'); }
     finally { setActionLoading(false); }
   };
@@ -64,7 +65,7 @@ export default function SubjectManagement() {
         title="Môn học"
         subtitle={`${subjects.length} môn học trong chương trình đào tạo.`}
         actions={
-          <Button variant="contained" startIcon={<AddRounded />} onClick={() => { setFormDialog({ open: true, subject: null, mode: 'create' }); setFormData({ subjectName: '' }); }}>
+          <Button variant="contained" startIcon={<AddRounded />} onClick={() => { setFormDialog({ open: true, subject: null, mode: 'create' }); setFormData({ subjectName: '', requiredRoomType: '' }); }}>
             Thêm môn
           </Button>
         }
@@ -91,16 +92,18 @@ export default function SubjectManagement() {
             <TableHead><TableRow>
               <TableCell sx={{ width: 100 }}>ID</TableCell>
               <TableCell>Tên môn học</TableCell>
+              <TableCell>Loại phòng yêu cầu</TableCell>
               <TableCell align="right">Thao tác</TableCell>
             </TableRow></TableHead>
             <TableBody>
-              {filtered.length === 0 ? <TableRow><TableCell colSpan={3} sx={{ p: 0 }}><EmptyState title="Không có dữ liệu" /></TableCell></TableRow> :
+              {filtered.length === 0 ? <TableRow><TableCell colSpan={4} sx={{ p: 0 }}><EmptyState title="Không có dữ liệu" /></TableCell></TableRow> :
                 paged.map((s) => (
                   <TableRow key={s.subjectId} hover>
                     <TableCell className="tabular" sx={{ color: t.faint }}>{s.subjectId}</TableCell>
                     <TableCell><Typography variant="body2" sx={{ color: t.ink, fontWeight: 600 }}>{s.subjectName}</Typography></TableCell>
+                    <TableCell>{s.requiredRoomType ? <Tag tone="info">{ROOM_TYPES[s.requiredRoomType]}</Tag> : <Typography variant="body2" sx={{ color: t.faint }}>Không yêu cầu</Typography>}</TableCell>
                     <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
-                      <Tooltip title="Sửa"><IconButton size="small" onClick={() => { setFormDialog({ open: true, subject: s, mode: 'edit' }); setFormData({ subjectName: s.subjectName }); }} sx={{ color: t.muted, mr: 0.5, '&:hover': { color: t.primary } }}><EditRounded fontSize="small" /></IconButton></Tooltip>
+                      <Tooltip title="Sửa"><IconButton size="small" onClick={() => { setFormDialog({ open: true, subject: s, mode: 'edit' }); setFormData({ subjectName: s.subjectName, requiredRoomType: s.requiredRoomType || '' }); }} sx={{ color: t.muted, mr: 0.5, '&:hover': { color: t.primary } }}><EditRounded fontSize="small" /></IconButton></Tooltip>
                       <Tooltip title="Xóa"><IconButton size="small" onClick={() => setDeleteDialog({ open: true, subject: s })} sx={{ color: t.muted, '&:hover': { color: t.error } }}><DeleteRounded fontSize="small" /></IconButton></Tooltip>
                     </TableCell>
                   </TableRow>
@@ -117,7 +120,15 @@ export default function SubjectManagement() {
       </Card>
       <Dialog open={formDialog.open} onClose={() => setFormDialog({ open: false, subject: null, mode: 'create' })} maxWidth="xs" fullWidth>
         <DialogTitle>{formDialog.mode === 'create' ? 'Thêm môn mới' : 'Sửa môn'}</DialogTitle>
-        <DialogContent><TextField fullWidth label="Tên môn" value={formData.subjectName} onChange={(e) => setFormData({ subjectName: e.target.value })} sx={{ mt: 1 }} /></DialogContent>
+        <DialogContent>
+          <TextField fullWidth label="Tên môn" value={formData.subjectName} onChange={(e) => setFormData({ ...formData, subjectName: e.target.value })} sx={{ mt: 1 }} />
+          <TextField select fullWidth label="Loại phòng yêu cầu" value={formData.requiredRoomType || ''} sx={{ mt: 2 }}
+            helperText="Xếp phòng khác loại chỉ cảnh báo, không chặn"
+            onChange={(e) => setFormData({ ...formData, requiredRoomType: e.target.value })}>
+            <MenuItem value="">Không yêu cầu</MenuItem>
+            {Object.entries(ROOM_TYPES).map(([k, v]) => <MenuItem key={k} value={k}>{v}</MenuItem>)}
+          </TextField>
+        </DialogContent>
         <DialogActions>
           <Button onClick={() => setFormDialog({ open: false, subject: null, mode: 'create' })} sx={{ color: t.muted }}>Hủy</Button>
           <Button onClick={handleSave} variant="contained" disabled={!formData.subjectName.trim() || actionLoading}>{actionLoading ? <CircularProgress size={20} /> : 'Lưu'}</Button>

@@ -8,8 +8,11 @@ import {
 } from '@mui/material';
 import {
   AddRounded, DeleteRounded, EditRounded, TouchAppRounded,
-  CloseRounded, SaveRounded,
+  CloseRounded, SaveRounded, CampaignRounded, WarningAmberRounded, HistoryRounded,
 } from '@mui/icons-material';
+import { roomService, errMsg } from '../../services/featureServices';
+import { ROOM_TYPES, fmtDateTime } from '../../components/featureUtils';
+import { useConfirm } from '../../context/ConfirmContext';
 import { useTokens } from '../../theme/tokens';
 import { PageHeader, Tag } from '../../components/ui';
 
@@ -50,6 +53,11 @@ export default function ScheduleManagement() {
   const [batchSubject, setBatchSubject] = useState('');
   const [batchTeacher, setBatchTeacher] = useState('');
   const [batchSaving, setBatchSaving] = useState(false);
+  // Phòng học
+  const [rooms, setRooms] = useState([]);
+  const [freeRoomIds, setFreeRoomIds] = useState(null); // null = chưa kiểm tra
+  const [roomHistory, setRoomHistory] = useState(null);
+  const confirm = useConfirm();
 
   // Subject options = real subjects + special types
   const subjectOptions = useMemo(() => [
@@ -125,6 +133,7 @@ export default function ScheduleManagement() {
         setTeachers(tchs);
         setSemesters(sems);
         setAcademicYears(years);
+        roomService.list().then(setRooms).catch(() => {});
         const currentSem = sems.find(s => s.isCurrent);
         const semId = currentSem?.id || '';
         if (currentSem) setSelectedSemester(currentSem.id);
@@ -163,7 +172,7 @@ export default function ScheduleManagement() {
       classId: selectedClass,
       subjectId: defaultSubject,
       teacherId: filtered.length > 0 ? filtered[0].id : '',
-      day, period,
+      day, period, roomId: '', roomChangeReason: '',
     });
     setDialog({ open: true, mode: 'add', data: null });
   };
@@ -172,14 +181,14 @@ export default function ScheduleManagement() {
     let subjectId = s.subjectId;
     if (!subjectId && s.scheduleType === 'HOMEROOM') subjectId = HOMEROOM_ID;
     else if (!subjectId && s.scheduleType === 'CEREMONY') subjectId = CEREMONY_ID;
-    setForm({ classId: s.classId, subjectId, teacherId: s.teacherId, day: s.dayOfWeek, period: s.period || 1 });
+    setForm({ classId: s.classId, subjectId, teacherId: s.teacherId, day: s.dayOfWeek, period: s.period || 1, roomId: s.roomId || '', roomChangeReason: '' });
     setDialog({ open: true, mode: 'edit', data: s });
   };
 
   const handleSave = async () => {
     setSaving(true);
     try {
-      const payload = { ...form };
+      const payload = { ...form, roomId: form.roomId || null, roomChangeReason: form.roomChangeReason || null };
       if (selectedSemester) payload.semesterId = selectedSemester;
       if (payload.subjectId === HOMEROOM_ID) {
         payload.subjectId = null;
@@ -187,22 +196,50 @@ export default function ScheduleManagement() {
       } else if (payload.subjectId === CEREMONY_ID) {
         payload.subjectId = null;
         payload.teacherId = null;
+        payload.roomId = null; // Chào cờ không cần phòng
         payload.scheduleType = 'CEREMONY';
       } else {
         payload.scheduleType = null;
       }
-      if (dialog.mode === 'add') {
-        await adminService.createSchedule(payload);
-        setSuccess('Thêm lịch thành công!');
-      } else {
-        await adminService.updateSchedule(dialog.data.scheduleId, payload);
-        setSuccess('Cập nhật thành công!');
-      }
+      const saved = dialog.mode === 'add'
+        ? await adminService.createSchedule(payload)
+        : await adminService.updateSchedule(dialog.data.scheduleId, payload);
+      const warn = saved?.roomWarnings?.length ? ` Lưu ý phòng: ${saved.roomWarnings.join('; ')}` : '';
+      setSuccess((dialog.mode === 'add' ? 'Thêm lịch thành công!' : 'Cập nhật thành công!') + warn);
       setDialog({ open: false, mode: 'add', data: null });
       setTimeout(() => setSuccess(''), 3000);
       await loadSchedules();
     } catch (e) { setError(e.response?.data?.message || 'Lưu thất bại'); }
     finally { setSaving(false); }
+  };
+
+  // Kiểm tra phòng trống cho vị trí tiết đang sửa (bỏ qua chính tiết đó)
+  useEffect(() => {
+    if (!dialog.open || !selectedSemester) { setFreeRoomIds(null); return; }
+    let alive = true;
+    roomService.availableForSlot({ semesterId: selectedSemester, day: form.day, period: form.period, scheduleId: dialog.data?.scheduleId })
+      .then((list) => { if (alive) setFreeRoomIds(new Set(list.map((r) => r.roomId))); })
+      .catch(() => { if (alive) setFreeRoomIds(null); });
+    return () => { alive = false; };
+  }, [dialog.open, dialog.data, form.day, form.period, selectedSemester]);
+
+  const openRoomHistory = async (scheduleId) => {
+    try { setRoomHistory(await roomService.scheduleHistory(scheduleId)); } catch (e) { setError(errMsg(e)); }
+  };
+
+  const handlePublish = async () => {
+    if (!selectedClass || !selectedSemester) return;
+    const ok = await confirm({
+      title: 'Công bố thời khóa biểu?',
+      content: `Gửi thông báo TKB lớp ${currentClassroom?.classroomName || ''} cho toàn bộ học sinh lớp và giáo viên có tiết dạy.`,
+      confirmText: 'Công bố',
+    });
+    if (!ok) return;
+    try {
+      const res = await roomService.publishSchedule(selectedClass, selectedSemester);
+      setSuccess(`Đã công bố TKB tới ${res?.data?.recipients ?? 0} người`);
+      setTimeout(() => setSuccess(''), 4000);
+    } catch (e) { setError(errMsg(e, 'Công bố thất bại')); }
   };
 
   const handleDelete = async (scheduleId) => {
@@ -289,6 +326,9 @@ export default function ScheduleManagement() {
         subtitle={`${subtitleParts.length ? `${subtitleParts.join(' · ')}. ` : ''}Bấm vào ô trống để thêm tiết; di chuột lên tiết đã xếp để sửa hoặc xóa.`}
         actions={!batchMode && !batchDeleteMode ? (
           <>
+            <Button variant="outlined" startIcon={<CampaignRounded />} onClick={handlePublish} disabled={!selectedSemester || schedules.length === 0}>
+              Công bố TKB
+            </Button>
             <Button variant="contained" startIcon={<TouchAppRounded />} onClick={startBatch}>
               Điền nhanh
             </Button>
@@ -437,6 +477,14 @@ export default function ScheduleManagement() {
                             <Typography variant="caption" noWrap sx={{ maxWidth: '100%', color: t.muted, display: 'block', fontSize: 11, lineHeight: 1.3 }}>
                               {isCeremony ? 'Toàn trường' : s.teacherName}
                             </Typography>
+                            {!isCeremony && (
+                              <Typography variant="caption" noWrap sx={{ maxWidth: '100%', display: 'flex', alignItems: 'center', gap: 0.3, fontSize: 10.5, lineHeight: 1.2, color: s.roomWarnings?.length ? t.warning : (s.roomName ? t.info : t.faint) }}>
+                                {s.roomWarnings?.length > 0 && (
+                                  <Tooltip title={s.roomWarnings.join(' · ')} arrow><WarningAmberRounded sx={{ fontSize: 12 }} /></Tooltip>
+                                )}
+                                {s.roomName ? `P. ${s.roomName}` : 'Chưa xếp phòng'}
+                              </Typography>
+                            )}
                             {!batchDeleteMode && (
                               <Box className="cell-actions" sx={{
                                 position: 'absolute', top: 2, right: 2, opacity: 0,
@@ -506,11 +554,63 @@ export default function ScheduleManagement() {
             helperText={form.subjectId === CEREMONY_ID ? 'Chào cờ không cần giáo viên' : form.subjectId === HOMEROOM_ID ? 'Tự động chọn GVCN của lớp' : (dialogFilteredTeachers.length === 0 ? 'Không có giáo viên dạy môn này' : '')}>
             {dialogFilteredTeachers.map(tc => <MenuItem key={tc.id} value={tc.id}>{tc.fullName || tc.username} ({tc.teacherCode})</MenuItem>)}
           </TextField>
+          {form.subjectId !== CEREMONY_ID && (
+            <TextField select label="Phòng học" value={form.roomId || ''} onChange={(e) => setForm({ ...form, roomId: e.target.value })} fullWidth
+              helperText={freeRoomIds ? 'Phòng đang bận ở tiết này bị khóa. Sai loại phòng hoặc vượt sức chứa chỉ cảnh báo.' : 'Chọn học kỳ để kiểm tra phòng trống'}>
+              <MenuItem value="">Chưa xếp phòng</MenuItem>
+              {rooms.filter(r => r.status === 'ACTIVE' || r.roomId === dialog.data?.roomId).map(r => {
+                const busy = freeRoomIds && !freeRoomIds.has(r.roomId) && r.roomId !== dialog.data?.roomId;
+                const req = subjects.find(x => x.subjectId === form.subjectId)?.requiredRoomType;
+                const mismatch = req && req !== r.type;
+                return (
+                  <MenuItem key={r.roomId} value={r.roomId} disabled={busy}>
+                    {r.name} · {ROOM_TYPES[r.type]} · {r.capacity ?? '?'} chỗ
+                    {busy ? ' — đang bận' : ''}{mismatch ? ` — môn cần ${ROOM_TYPES[req]}` : ''}{r.status !== 'ACTIVE' ? ' — ngưng sử dụng' : ''}
+                  </MenuItem>
+                );
+              })}
+            </TextField>
+          )}
+          {dialog.mode === 'edit' && dialog.data?.roomId && (form.roomId || '') !== dialog.data.roomId && (
+            <TextField label="Lý do đổi phòng" value={form.roomChangeReason || ''} required={!!form.roomId}
+              onChange={(e) => setForm({ ...form, roomChangeReason: e.target.value })} fullWidth />
+          )}
+          {dialog.mode === 'edit' && dialog.data?.roomWarnings?.length > 0 && (
+            <Alert severity="warning">{dialog.data.roomWarnings.join(' · ')}</Alert>
+          )}
+          {dialog.mode === 'edit' && (
+            <Button size="small" startIcon={<HistoryRounded />} onClick={() => openRoomHistory(dialog.data.scheduleId)} sx={{ alignSelf: 'flex-start' }}>
+              Lịch sử phòng của tiết
+            </Button>
+          )}
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setDialog({ ...dialog, open: false })} sx={{ color: t.muted }}>Hủy</Button>
           <Button onClick={handleSave} variant="contained" disabled={saving} startIcon={saving ? <CircularProgress size={16} /> : <SaveRounded />}>Lưu</Button>
         </DialogActions>
+      </Dialog>
+
+      <Dialog open={!!roomHistory} onClose={() => setRoomHistory(null)} maxWidth="md" fullWidth>
+        <DialogTitle>Lịch sử phòng của tiết</DialogTitle>
+        <DialogContent>
+          {roomHistory?.length === 0 ? <Typography variant="body2" sx={{ color: t.muted }}>Chưa có thay đổi phòng.</Typography> : (
+            <Table size="small">
+              <TableHead><TableRow><TableCell>Thời gian</TableCell><TableCell>Thay đổi</TableCell><TableCell>Hình thức</TableCell><TableCell>Lý do</TableCell><TableCell>Người thực hiện</TableCell></TableRow></TableHead>
+              <TableBody>
+                {roomHistory?.map(h => (
+                  <TableRow key={h.historyId}>
+                    <TableCell sx={{ whiteSpace: 'nowrap' }}>{fmtDateTime(h.changedAt)}</TableCell>
+                    <TableCell>{h.oldRoomName || 'Chưa xếp'} → {h.newRoomName || 'Chưa xếp'}</TableCell>
+                    <TableCell>{{ ASSIGN: 'Xếp phòng', DIRECT_CHANGE: 'Admin đổi trực tiếp', REQUEST: 'Duyệt đề xuất GV' }[h.source]}</TableCell>
+                    <TableCell>{h.reason || '—'}</TableCell>
+                    <TableCell>{h.changedByName || '—'}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </DialogContent>
+        <DialogActions><Button onClick={() => setRoomHistory(null)}>Đóng</Button></DialogActions>
       </Dialog>
     </Box>
   );

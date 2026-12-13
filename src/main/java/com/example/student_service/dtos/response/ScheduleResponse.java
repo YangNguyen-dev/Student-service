@@ -21,4 +21,9 @@ public class ScheduleResponse {
     String scheduleType;
     Long semesterId;
     String semesterName;
+    Long roomId;
+    String roomName;
+    String roomType;
+    /** Cảnh báo về phòng (sai loại, vượt sức chứa, phòng ngưng) — không chặn lưu. */
+    java.util.List<String> roomWarnings;
 }

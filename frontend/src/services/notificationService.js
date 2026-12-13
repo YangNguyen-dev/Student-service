@@ -5,8 +5,13 @@ import api from './api';
  * Mọi role đã đăng nhập đều dùng được.
  */
 export const notificationService = {
-  async list() {
-    const res = await api.get('/notifications');
+  /** params: { status: UNREAD|READ|ARCHIVED|ALL, type, q } — mặc định: các thông báo chưa lưu trữ. */
+  async list(params) {
+    const res = await api.get('/notifications', { params });
+    return res.data;
+  },
+  async detail(id) {
+    const res = await api.get(`/notifications/${id}`);
     return res.data;
   },
   async unreadCount() {
@@ -21,4 +26,13 @@ export const notificationService = {
     const res = await api.put('/notifications/read-all');
     return res.data;
   },
+  async archive(id) {
+    const res = await api.put(`/notifications/${id}/archive`);
+    return res.data;
+  },
+  async unarchive(id) {
+    const res = await api.put(`/notifications/${id}/unarchive`);
+    return res.data;
+  },
+  attachmentUrl: (id) => `/notifications/${id}/attachment`,
 };

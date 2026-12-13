@@ -10,7 +10,11 @@ import com.example.student_service.enums.Roles;
 import com.example.student_service.exception.ApiException;
 import com.example.student_service.exception.ErrorCode;
 import com.example.student_service.repositories.*;
+import com.example.student_service.services.common.DataCleanupService;
 import com.example.student_service.services.notification.NotificationServiceImp;
+import com.example.student_service.services.room.RoomAvailabilityService;
+import com.example.student_service.services.room.ScheduleRoomService;
+import com.example.student_service.services.room.TimetableEventService;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
@@ -46,6 +50,10 @@ public class AdminService implements AdminServiceImp {
     NotificationServiceImp notificationService;
     NotificationRepository notificationRepository;
     ConductRepository conductRepository;
+    RoomAvailabilityService roomAvailabilityService;
+    ScheduleRoomService scheduleRoomService;
+    TimetableEventService timetableEventService;
+    DataCleanupService dataCleanupService;
 
     /** Chuỗi ngày rỗng/null từ form → null; tránh LocalDate.parse("") ném lỗi 500. */
     private static LocalDate parseDate(String value) {
@@ -73,6 +81,7 @@ public class AdminService implements AdminServiceImp {
         }
         // Xóa dữ liệu phụ thuộc trước — bảng do Hibernate tạo không có ON DELETE CASCADE
         notificationRepository.deleteAllForUser(userId);
+        dataCleanupService.beforeDeleteUser(userId);
         studentRepository.findByUser_UserId(userId).ifPresent(student -> {
             conductRepository.deleteAllForStudent(student.getId());
             studentRepository.delete(student);
@@ -316,6 +325,7 @@ public class AdminService implements AdminServiceImp {
         if (!classroomRepository.existsById(classId)) {
             throw new ApiException(ErrorCode.CLASSROOM_NOT_FOUND);
         }
+        dataCleanupService.beforeDeleteClassroom(classId);
         classroomRepository.deleteById(classId);
     }
 
@@ -386,6 +396,7 @@ public class AdminService implements AdminServiceImp {
         Subject subject = Subject.builder()
                 .subjectname(request.getSubjectName())
                 .description(request.getDescription())
+                .requiredRoomType(request.getRequiredRoomType())
                 .build();
         return subjectRepository.save(subject);
     }
@@ -396,6 +407,7 @@ public class AdminService implements AdminServiceImp {
         Subject subject = getSubjectById(subjectId);
         subject.setSubjectname(request.getSubjectName());
         subject.setDescription(request.getDescription());
+        subject.setRequiredRoomType(request.getRequiredRoomType());
         return subjectRepository.save(subject);
     }
 
@@ -477,7 +489,15 @@ public class AdminService implements AdminServiceImp {
         schedule.setTeacher(teacher);
         schedule.setScheduleType(request.getScheduleType());
         schedule.setSemester(semester);
-        return scheduleRepository.save(schedule);
+
+        // Phòng học (tùy chọn): chặn phòng ngưng sử dụng / trùng phòng
+        Room room = request.getRoomId() == null ? null : roomAvailabilityService.requireRoom(request.getRoomId());
+        scheduleRoomService.validateRoomForSlot(schedule, room, true);
+        schedule.setRoom(room);
+        Schedule saved = scheduleRepository.save(schedule);
+        scheduleRoomService.recordHistory(saved, null, room, TimetableRoomHistory.Source.ASSIGN, null);
+        timetableEventService.created(saved);
+        return saved;
     }
 
     @Override
@@ -485,6 +505,8 @@ public class AdminService implements AdminServiceImp {
     public Schedule updateSchedule(Long scheduleId, ScheduleRequest request) {
         Schedule schedule = scheduleRepository.findById(scheduleId)
                 .orElseThrow(() -> new ApiException(ErrorCode.SCHEDULE_NOT_FOUND));
+        TimetableEventService.Snapshot before = TimetableEventService.Snapshot.of(schedule);
+        Room oldRoom = schedule.getRoom();
         Classroom classroom = classroomRepository.findById(request.getClassId())
                 .orElseThrow(() -> new ApiException(ErrorCode.CLASSROOM_NOT_FOUND));
 
@@ -531,16 +553,37 @@ public class AdminService implements AdminServiceImp {
         schedule.setTeacher(teacher);
         schedule.setScheduleType(request.getScheduleType());
         schedule.setSemester(semester);
-        return scheduleRepository.save(schedule);
+
+        // Phòng: đổi phòng đã có cần lý do; giữ nguyên phòng thì vẫn kiểm tra trùng ở vị trí tiết mới
+        Room newRoom = request.getRoomId() == null ? null : roomAvailabilityService.requireRoom(request.getRoomId());
+        boolean roomChanged = !java.util.Objects.equals(oldRoom == null ? null : oldRoom.getRoomId(),
+                newRoom == null ? null : newRoom.getRoomId());
+        String reason = request.getRoomChangeReason();
+        if (roomChanged && oldRoom != null && newRoom != null && (reason == null || reason.isBlank())) {
+            throw new ApiException(ErrorCode.REASON_REQUIRED, "Nhập lý do đổi phòng");
+        }
+        scheduleRoomService.validateRoomForSlot(schedule, newRoom, roomChanged);
+        schedule.setRoom(newRoom);
+        Schedule saved = scheduleRepository.save(schedule);
+        if (roomChanged) {
+            scheduleRoomService.recordHistory(saved, oldRoom, newRoom,
+                    oldRoom == null || newRoom == null ? TimetableRoomHistory.Source.ASSIGN : TimetableRoomHistory.Source.DIRECT_CHANGE,
+                    reason);
+        }
+        timetableEventService.updated(before, saved);
+        return saved;
     }
 
     @Override
     @Transactional
     public void deleteSchedule(Long scheduleId) {
-        if (!scheduleRepository.existsById(scheduleId)) {
-            throw new ApiException(ErrorCode.SCHEDULE_NOT_FOUND);
-        }
-        scheduleRepository.deleteById(scheduleId);
+        Schedule schedule = scheduleRepository.findById(scheduleId)
+                .orElseThrow(() -> new ApiException(ErrorCode.SCHEDULE_NOT_FOUND));
+        TimetableEventService.Snapshot before = TimetableEventService.Snapshot.of(schedule);
+        Classroom classroom = schedule.getClassroom();
+        dataCleanupService.beforeDeleteSchedule(scheduleId);
+        scheduleRepository.delete(schedule);
+        timetableEventService.deleted(before, classroom);
     }
 
     // ===== Quản lý năm học =====
@@ -617,6 +660,7 @@ public class AdminService implements AdminServiceImp {
         if (!academicYearRepository.existsById(id)) {
             throw new ApiException(ErrorCode.ACADEMIC_YEAR_NOT_FOUND);
         }
+        dataCleanupService.beforeDeleteAcademicYear(id);
         academicYearRepository.deleteById(id);
     }
 

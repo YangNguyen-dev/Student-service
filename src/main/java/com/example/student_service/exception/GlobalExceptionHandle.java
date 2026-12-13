@@ -33,6 +33,15 @@ public class GlobalExceptionHandle {
         return ResponseEntity.badRequest().body(response);
     }
 
+    @ExceptionHandler(value = org.springframework.web.multipart.MaxUploadSizeExceededException.class)
+    ResponseEntity<ApiResponse<?>> handlingUploadTooLarge(Exception exception) {
+        ApiResponse<?> response = ApiResponse.builder()
+                .code(ErrorCode.FILE_INVALID.getCode())
+                .message(ErrorCode.FILE_INVALID.getMessage())
+                .build();
+        return ResponseEntity.badRequest().body(response);
+    }
+
     @ExceptionHandler(value = RuntimeException.class)
     ResponseEntity<ApiResponse<?>> handlingException(Exception exception) {
         log.error("Unexpected error occurred: ", exception);

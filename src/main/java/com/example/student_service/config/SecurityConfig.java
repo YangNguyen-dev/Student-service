@@ -64,6 +64,9 @@ public class SecurityConfig {
                         .requestMatchers("/conducts/teacher/**").hasRole("TEACHER")
                         .requestMatchers("/conducts/student/**").hasRole("STUDENT")
                         // Phân quyền theo vai trò
+                        .requestMatchers("/rooms/**").hasAnyRole("TEACHER", "ADMIN")
+                        .requestMatchers("/announcements/**", "/reminders/**").hasAnyRole("TEACHER", "ADMIN")
+                        .requestMatchers("/leave-requests/**", "/profiles/**").authenticated()
                         .requestMatchers("/students/**").hasRole("STUDENT")
                         .requestMatchers("/teacher/**").hasRole("TEACHER")
                         .requestMatchers("/admin/**").hasRole("ADMIN")

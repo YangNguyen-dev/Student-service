@@ -25,6 +25,11 @@ public class Subject {
     @Column(name = "description")
     private String description;
 
+    /** Loại phòng môn học cần (VD Tin học → COMPUTER). null = phòng nào cũng được. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "required_room_type", length = 20)
+    private Room.Type requiredRoomType;
+
     @OneToMany(mappedBy = "subject")
     private List<Grade> grades;
 

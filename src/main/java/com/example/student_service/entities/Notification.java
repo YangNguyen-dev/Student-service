@@ -46,6 +46,24 @@ public class Notification {
     @Builder.Default
     Boolean isRead = false;
 
+    /** Thời điểm đọc (null = chưa đọc hoặc dữ liệu cũ). */
+    @Column(name = "read_at")
+    LocalDateTime readAt;
+
+    /** Người nhận ẩn/lưu trữ thông báo (không xóa lịch sử). */
+    @Column(name = "is_archived", nullable = false, columnDefinition = "boolean not null default false")
+    @Builder.Default
+    Boolean isArchived = false;
+
+    /** NORMAL / IMPORTANT / URGENT */
+    @Column(name = "priority", length = 20)
+    String priority;
+
+    /** Thông báo soạn thủ công / nhắc việc mà bản ghi này thuộc về (null = thông báo sự kiện hệ thống). */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "announcement_id")
+    Announcement announcement;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     LocalDateTime createdAt;
 
@@ -53,5 +71,7 @@ public class Notification {
     void onCreate() {
         if (createdAt == null) createdAt = LocalDateTime.now();
         if (isRead == null) isRead = false;
+        if (isArchived == null) isArchived = false;
+        if (priority == null) priority = "NORMAL";
     }
 }

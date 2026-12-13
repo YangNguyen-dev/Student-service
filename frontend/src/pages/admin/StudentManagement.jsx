@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import useDebounce from '../../hooks/useDebounce';
 import { adminService } from '../../services/adminService';
 import {
@@ -9,7 +10,7 @@ import {
   ListSubheader,
 } from '@mui/material';
 import {
-  SearchRounded, RefreshRounded, LinkRounded, LinkOffRounded,
+  SearchRounded, RefreshRounded, LinkRounded, LinkOffRounded, AssignmentIndRounded,
 } from '@mui/icons-material';
 import { useTokens } from '../../theme/tokens';
 import { PageHeader, EmptyState, Tag } from '../../components/ui';
@@ -23,6 +24,7 @@ const formatDate = (d) => {
 
 export default function StudentManagement() {
   const t = useTokens();
+  const navigate = useNavigate();
   const [students, setStudents] = useState([]);
   const [classrooms, setClassrooms] = useState([]);
   const [academicYears, setAcademicYears] = useState([]);
@@ -189,6 +191,12 @@ export default function StudentManagement() {
                         )}
                       </TableCell>
                       <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
+                        <Tooltip title="Hồ sơ học sinh">
+                          <IconButton size="small" onClick={() => navigate(`/admin/students/${s.studentId}/profile`)}
+                            sx={{ color: t.muted, mr: 0.5, '&:hover': { color: t.primary } }}>
+                            <AssignmentIndRounded fontSize="small" />
+                          </IconButton>
+                        </Tooltip>
                         <Tooltip title="Gán lớp">
                           <IconButton size="small" onClick={() => { setAssignDialog({ open: true, student: s }); setSelectedClassId(''); }}
                             sx={{ color: t.muted, mr: 0.5, '&:hover': { color: t.primary } }}>

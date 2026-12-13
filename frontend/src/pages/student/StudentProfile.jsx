@@ -1,9 +1,10 @@
 import { useState, useEffect, useRef } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { studentService } from '../../services/studentService';
 import { useAuth } from '../../context/AuthContext';
 import api from '../../services/api';
 import {
-  Box, Typography, Card, CircularProgress, Alert, Avatar, Badge,
+  Box, Typography, Card, Tabs, Tab, CircularProgress, Alert, Avatar, Badge,
   TextField, Button, Select, MenuItem, FormControl, InputLabel, Snackbar, IconButton,
   InputAdornment, Collapse, Dialog,
 } from '@mui/material';
@@ -11,6 +12,7 @@ import CloseRounded from '@mui/icons-material/CloseRounded';
 import { EditRounded, SaveRounded, CameraAltRounded, LockRounded, VisibilityRounded, VisibilityOffRounded, ExpandMoreRounded } from '@mui/icons-material';
 import { useTokens } from '../../theme/tokens';
 import { PageHeader } from '../../components/ui';
+import StudentRecord from '../shared/StudentRecord';
 
 /** Một dòng nhãn – giá trị kẻ dòng, như phiếu hồ sơ giấy. */
 function FieldRow({ label, children, t }) {
@@ -26,7 +28,7 @@ function FieldRow({ label, children, t }) {
   );
 }
 
-export default function StudentProfile() {
+function AccountInfo() {
   const { user, updateAvatar } = useAuth();
   const t = useTokens();
   const [profile, setProfile] = useState(null);
@@ -380,6 +382,25 @@ export default function StudentProfile() {
 
       <Snackbar open={!!success} autoHideDuration={3000} onClose={() => setSuccess('')}
         message={success} anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }} />
+    </Box>
+  );
+}
+
+/**
+ * Trang hồ sơ của học sinh: "Tài khoản" (thông tin đăng nhập, ảnh, mật khẩu) và "Hồ sơ học sinh"
+ * (lý lịch, tuyển sinh, liên lạc, gia đình, hoàn cảnh, khen thưởng). ?tab=account | record | rewards | ...
+ */
+export default function StudentProfile() {
+  const [params, setParams] = useSearchParams();
+  const tab = params.get('tab');
+  const isAccount = !tab || tab === 'account';
+  return (
+    <Box>
+      <Tabs value={isAccount ? 0 : 1} onChange={(_, v) => setParams(v === 0 ? {} : { tab: 'record' })} sx={{ mb: 2 }}>
+        <Tab label="Tài khoản" />
+        <Tab label="Hồ sơ học sinh" />
+      </Tabs>
+      {isAccount ? <AccountInfo /> : <StudentRecord overline="Học sinh · Hồ sơ học sinh" />}
     </Box>
   );
 }

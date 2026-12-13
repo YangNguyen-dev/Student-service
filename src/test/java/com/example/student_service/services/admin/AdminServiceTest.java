@@ -45,6 +45,10 @@ class AdminServiceTest {
     @Mock NotificationServiceImp notificationService;
     @Mock NotificationRepository notificationRepository;
     @Mock ConductRepository conductRepository;
+    @Mock com.example.student_service.services.room.RoomAvailabilityService roomAvailabilityService;
+    @Mock com.example.student_service.services.room.ScheduleRoomService scheduleRoomService;
+    @Mock com.example.student_service.services.room.TimetableEventService timetableEventService;
+    @Mock com.example.student_service.services.common.DataCleanupService dataCleanupService;
 
     @InjectMocks AdminService adminService;
 
@@ -142,8 +146,9 @@ class AdminServiceTest {
 
         adminService.deleteUser(5L);
 
-        var order = inOrder(notificationRepository, conductRepository, studentRepository, userRepository);
+        var order = inOrder(notificationRepository, dataCleanupService, conductRepository, studentRepository, userRepository);
         order.verify(notificationRepository).deleteAllForUser(5L);
+        order.verify(dataCleanupService).beforeDeleteUser(5L); // đơn nghỉ, mượn phòng, hồ sơ... trước khi xóa user
         order.verify(conductRepository).deleteAllForStudent(5L);
         order.verify(studentRepository).delete(student);
         order.verify(userRepository).deleteById(5L);

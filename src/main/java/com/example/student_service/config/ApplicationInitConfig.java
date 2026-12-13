@@ -6,6 +6,7 @@ import com.example.student_service.entities.UserRole;
 import com.example.student_service.enums.Roles;
 import com.example.student_service.repositories.RoleRepository;
 import com.example.student_service.repositories.UserRepository;
+import com.example.student_service.services.room.RoomService;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import lombok.extern.slf4j.Slf4j;
@@ -36,7 +37,6 @@ public class ApplicationInitConfig {
                         .email("duonghoangfc6@gmail.com")
                         .passwordHash(passwordEncoder.encode("admin123"))
                         .build();
-
                 repo.save(admin);
 
                 UserRole adminUserRole = UserRole.builder()
@@ -48,5 +48,11 @@ public class ApplicationInitConfig {
                 repo.save(admin);
             }
         };
+    }
+
+    /** Khung giờ tiết học mặc định (tiết 1–10) nếu bảng school_periods còn trống. */
+    @Bean
+    ApplicationRunner schoolPeriodSeeder(RoomService roomService) {
+        return args -> roomService.seedDefaultPeriodsIfEmpty();
     }
 }

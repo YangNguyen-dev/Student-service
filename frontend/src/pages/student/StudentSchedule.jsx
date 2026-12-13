@@ -171,7 +171,7 @@ export default function StudentSchedule() {
                         backgroundColor: isToday ? t.primarySoft : t.paper,
                       }}>
                         {s ? (
-                          <Tooltip title={`${s.subject || (isCeremony ? 'Chào cờ' : 'Sinh hoạt')}${isCeremony ? ' • Toàn trường' : ` • GV: ${s.teacherName || '—'}`}`} arrow>
+                          <Tooltip title={`${s.subject || (isCeremony ? 'Chào cờ' : 'Sinh hoạt')}${isCeremony ? ' • Toàn trường' : ` • GV: ${s.teacherName || '—'}`}${s.roomName ? ` • Phòng ${s.roomName}` : ''}`} arrow>
                             <Box sx={{ cursor: 'default', minWidth: 0 }}>
                               <Typography variant="body2" sx={{
                                 fontWeight: 700, color: s.subject ? t.ink : t.primary, fontSize: '0.84rem',
@@ -185,6 +185,11 @@ export default function StudentSchedule() {
                               }}>
                                 {isCeremony ? 'Toàn trường' : (s.teacherName || '—')}
                               </Typography>
+                              {s.roomName && (
+                                <Typography variant="caption" sx={{ color: t.primary, display: 'block', fontSize: '0.68rem', whiteSpace: 'nowrap' }}>
+                                  P. {s.roomName}
+                                </Typography>
+                              )}
                             </Box>
                           </Tooltip>
                         ) : null}

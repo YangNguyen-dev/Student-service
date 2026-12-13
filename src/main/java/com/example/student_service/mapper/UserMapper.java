@@ -64,6 +64,10 @@ public interface UserMapper {
     @Mapping(target = "classId", source = "classroom.classId")
     @Mapping(target = "semesterId", expression = "java(schedule.getSemester() != null ? schedule.getSemester().getId() : null)")
     @Mapping(target = "semesterName", expression = "java(schedule.getSemester() != null ? schedule.getSemester().getName() + \" - \" + schedule.getSemester().getAcademicYear().getName() : null)")
+    @Mapping(target = "roomId", expression = "java(schedule.getRoom() != null ? schedule.getRoom().getRoomId() : null)")
+    @Mapping(target = "roomName", expression = "java(schedule.getRoom() != null ? schedule.getRoom().getName() : null)")
+    @Mapping(target = "roomType", expression = "java(schedule.getRoom() != null ? schedule.getRoom().getType().name() : null)")
+    @Mapping(target = "roomWarnings", ignore = true)
     ScheduleResponse toScheduleResponse(Schedule schedule);
 
     @Mapping(target = "homeroomTeacher", expression = "java(classroom.getHomeroomTeacher() != null ? (classroom.getHomeroomTeacher().getUser().getFullName() != null ? classroom.getHomeroomTeacher().getUser().getFullName() : classroom.getHomeroomTeacher().getUser().getUsername()) : null)")

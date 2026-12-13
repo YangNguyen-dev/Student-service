@@ -57,13 +57,17 @@ export default function NotificationBell({ color }) {
       } catch { /* ignore */ }
     }
     closeMenu();
-    if (n.link) navigate(n.link);
+    // Thông báo soạn thủ công / nhắc việc → trang chi tiết (nội dung đầy đủ, tệp đính kèm)
+    if (n.announcementId) navigate(`/notifications/${n.notificationId}`);
+    else if (n.link) navigate(n.link);
   };
 
   useEffect(() => {
     refreshCount();
     pollTimer.current = setInterval(refreshCount, POLL_INTERVAL_MS);
-    return () => clearInterval(pollTimer.current);
+    // Trang hộp thư báo thay đổi (đọc / lưu trữ) → cập nhật số chưa đọc ngay
+    window.addEventListener('notifications:changed', refreshCount);
+    return () => { clearInterval(pollTimer.current); window.removeEventListener('notifications:changed', refreshCount); };
   }, [refreshCount]);
 
   const formatTime = (iso) => {
@@ -128,6 +132,8 @@ export default function NotificationBell({ color }) {
             }}>
             <Box sx={{ flex: 1, minWidth: 0 }}>
               <Typography variant="body2" sx={{ fontWeight: n.isRead ? 400 : 700, color: n.isRead ? t.muted : t.ink, mb: 0.3 }}>
+                {n.priority === 'URGENT' && <Box component="span" sx={{ color: t.error, mr: 0.5 }}>[Khẩn]</Box>}
+                {n.priority === 'IMPORTANT' && <Box component="span" sx={{ color: t.warning, mr: 0.5 }}>[Quan trọng]</Box>}
                 {n.title}
               </Typography>
               {n.message && (
@@ -141,6 +147,10 @@ export default function NotificationBell({ color }) {
             </Box>
           </MenuItem>
         ))}
+        <Divider sx={{ my: '0 !important' }} />
+        <Box sx={{ textAlign: 'center', py: 0.75 }}>
+          <Button size="small" onClick={() => { closeMenu(); navigate('/notifications'); }}>Xem tất cả thông báo</Button>
+        </Box>
       </Menu>
     </>
   );

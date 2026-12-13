@@ -17,4 +17,6 @@ public class ScheduleRequest {
     Integer period;   // 1-10
     String scheduleType; // null=normal, HOMEROOM, CEREMONY
     Long semesterId;
+    Long roomId;          // null = chưa xếp phòng
+    String roomChangeReason; // bắt buộc khi đổi phòng đã có
 }

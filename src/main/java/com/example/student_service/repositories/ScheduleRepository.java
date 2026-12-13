@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -49,4 +50,20 @@ public interface ScheduleRepository extends JpaRepository<Schedule, Long> {
 
     /** Kiểm tra trùng lịch GV theo kỳ */
     Optional<Schedule> findByTeacher_IdAndDayAndPeriodAndSemester_Id(Long teacherId, Day day, Integer period, Long semesterId);
+
+    // ===== Phòng học =====
+
+    /** Các tiết đang dùng phòng trong cùng học kỳ, cùng thứ, trong khoảng tiết (kiểm tra trùng phòng). */
+    @EntityGraph(attributePaths = {"classroom", "teacher", "teacher.user", "subject", "semester", "room"})
+    List<Schedule> findByRoom_RoomIdAndSemester_IdAndDayAndPeriodBetween(Long roomId, Long semesterId, Day day,
+                                                                          Integer periodFrom, Integer periodTo);
+
+    /** Lịch của phòng trong các học kỳ (lịch phòng / ảnh hưởng khi ngưng sử dụng). */
+    @EntityGraph(attributePaths = {"classroom", "teacher", "teacher.user", "subject", "semester", "room"})
+    List<Schedule> findByRoom_RoomIdAndSemester_IdIn(Long roomId, Collection<Long> semesterIds);
+
+    @EntityGraph(attributePaths = {"classroom", "teacher", "teacher.user", "subject", "semester", "room"})
+    List<Schedule> findBySemester_IdAndDayAndPeriodBetween(Long semesterId, Day day, Integer periodFrom, Integer periodTo);
+
+    boolean existsByRoom_RoomId(Long roomId);
 }

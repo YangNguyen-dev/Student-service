@@ -9,7 +9,10 @@ import com.example.student_service.dtos.request.SubjectRequest;
 import com.example.student_service.dtos.response.*;
 import com.example.student_service.entities.User;
 import com.example.student_service.mapper.UserMapper;
+import com.example.student_service.entities.Schedule;
 import com.example.student_service.services.admin.AdminServiceImp;
+import com.example.student_service.services.room.ScheduleRoomService;
+import com.example.student_service.services.room.TimetableEventService;
 import jakarta.validation.Valid;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
@@ -19,6 +22,7 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 /**
@@ -33,6 +37,15 @@ public class AdminController {
 
     AdminServiceImp adminService;
     UserMapper userMapper;
+    ScheduleRoomService scheduleRoomService;
+    TimetableEventService timetableEventService;
+
+    /** Map tiết TKB kèm cảnh báo phòng (sai loại phòng, vượt sức chứa, phòng ngưng). */
+    private ScheduleResponse toScheduleWithWarnings(Schedule schedule) {
+        ScheduleResponse r = userMapper.toScheduleResponse(schedule);
+        r.setRoomWarnings(scheduleRoomService.warnings(schedule));
+        return r;
+    }
 
     // ========== QUẢN LÝ NGƯỜI DÙNG ==========
 
@@ -250,22 +263,30 @@ public class AdminController {
             @RequestParam(required = false) Long semesterId) {
         if (semesterId != null) {
             return adminService.getSchedulesByClassAndSemester(classId, semesterId).stream()
-                    .map(userMapper::toScheduleResponse)
+                    .map(this::toScheduleWithWarnings)
                     .collect(Collectors.toList());
         }
         return adminService.getSchedulesByClass(classId).stream()
-                .map(userMapper::toScheduleResponse)
+                .map(this::toScheduleWithWarnings)
                 .collect(Collectors.toList());
     }
 
     @PostMapping("/schedules")
     public ScheduleResponse createSchedule(@RequestBody @Valid ScheduleRequest request) {
-        return userMapper.toScheduleResponse(adminService.createSchedule(request));
+        return toScheduleWithWarnings(adminService.createSchedule(request));
     }
 
     @PutMapping("/schedules/{scheduleId}")
     public ScheduleResponse updateSchedule(@PathVariable Long scheduleId, @RequestBody @Valid ScheduleRequest request) {
-        return userMapper.toScheduleResponse(adminService.updateSchedule(scheduleId, request));
+        return toScheduleWithWarnings(adminService.updateSchedule(scheduleId, request));
+    }
+
+    /** Công bố TKB lớp trong học kỳ: gửi thông báo cho HS lớp và GV có tiết. */
+    @PostMapping("/schedules/publish")
+    public ApiResponse<Map<String, Integer>> publishSchedule(@RequestParam Long classId, @RequestParam Long semesterId) {
+        int recipients = timetableEventService.publish(classId, semesterId);
+        return ApiResponse.<Map<String, Integer>>builder().message("Đã công bố thời khóa biểu")
+                .data(Map.of("recipients", recipients)).build();
     }
 
     @DeleteMapping("/schedules/{scheduleId}")

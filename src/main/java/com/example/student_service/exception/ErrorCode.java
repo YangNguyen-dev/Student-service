@@ -42,6 +42,44 @@ public enum ErrorCode {
     ACCOUNT_REJECTED(1031, "Đăng ký của bạn đã bị từ chối"),
     CANNOT_BAN_SELF(1032, "Không thể tự khóa tài khoản của chính mình"),
     CANNOT_BAN_ADMIN(1033, "Không thể khóa tài khoản quản trị viên"),
+
+    // ===== Dùng chung (v3) =====
+    FORBIDDEN(1034, "Bạn không có quyền thực hiện thao tác này"),
+    INVALID_REQUEST(1035, "Dữ liệu không hợp lệ"),
+    REASON_REQUIRED(1036, "Vui lòng nhập lý do"),
+    FILE_INVALID(1037, "Tệp không hợp lệ: chỉ nhận JPG, PNG hoặc PDF, tối đa 5MB"),
+    FILE_NOT_FOUND(1038, "Không tìm thấy tệp đính kèm"),
+    INVALID_DATE_RANGE(1039, "Ngày kết thúc không được trước ngày bắt đầu"),
+    INVALID_STATUS(1040, "Trạng thái hiện tại không cho phép thao tác này"),
+
+    // ===== Phòng học =====
+    ROOM_NOT_FOUND(1041, "Không tìm thấy phòng học"),
+    ROOM_EXISTS(1042, "Tên phòng đã tồn tại"),
+    ROOM_INACTIVE(1043, "Phòng đang ngưng sử dụng"),
+    ROOM_CONFLICT(1044, "Phòng đã có lịch vào thời điểm này"),
+    ROOM_HAS_HISTORY(1045, "Phòng đã có lịch sử sử dụng, chỉ có thể ngưng sử dụng"),
+    INVALID_PERIOD_RANGE(1046, "Khoảng tiết không hợp lệ (1-10, tiết bắt đầu không sau tiết kết thúc)"),
+    BOOKING_NOT_FOUND(1047, "Không tìm thấy yêu cầu đăng ký phòng"),
+    CHANGE_REQUEST_NOT_FOUND(1048, "Không tìm thấy đề xuất đổi phòng"),
+    CHANGE_REQUEST_STALE(1049, "Đề xuất đã lỗi thời: phòng của tiết học đã thay đổi kể từ khi gửi đề xuất"),
+    ROOM_NOT_REQUIRED(1050, "Tiết Chào cờ không xếp phòng"),
+
+    // ===== Đơn nghỉ phép =====
+    LEAVE_NOT_FOUND(1051, "Không tìm thấy đơn nghỉ phép"),
+    LEAVE_OVERLAPPING_RANGES(1052, "Các khoảng thời gian nghỉ bị chồng lên nhau"),
+
+    // ===== Hồ sơ học sinh =====
+    GUARDIAN_NOT_FOUND(1061, "Không tìm thấy thông tin người thân"),
+    REWARD_NOT_FOUND(1062, "Không tìm thấy khen thưởng"),
+    DISCIPLINE_NOT_FOUND(1063, "Không tìm thấy kỷ luật"),
+    DISCIPLINE_NOT_VERIFIED(1064, "Chỉ ghi nhận kỷ luật đã được xác minh"),
+
+    // ===== Thông báo mở rộng =====
+    ANNOUNCEMENT_NOT_FOUND(1071, "Không tìm thấy thông báo"),
+    AUDIENCE_EMPTY(1072, "Không có người nhận nào phù hợp"),
+    AUDIENCE_NOT_ALLOWED(1073, "Bạn chỉ được gửi cho lớp chủ nhiệm hoặc lớp được phân công"),
+    SCHEDULE_TIME_INVALID(1074, "Thời điểm gửi phải ở tương lai"),
+    REMINDER_NOT_FOUND(1075, "Không tìm thấy lịch nhắc"),
     ;
     int code;
     String message;

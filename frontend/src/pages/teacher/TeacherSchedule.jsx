@@ -152,7 +152,7 @@ export default function TeacherSchedule() {
                         ...(isToday && { '&&&': { borderLeft: `1px solid ${t.primary}`, borderRight: `1px solid ${t.primary}` } }),
                       }}>
                         {s ? (
-                          <Tooltip title={`${s.subject || (s.scheduleType === 'CEREMONY' ? 'Chào cờ' : 'Sinh hoạt')}${s.scheduleType === 'CEREMONY' ? ' • Toàn trường' : ` • Lớp ${s.classroomName}`}`} arrow>
+                          <Tooltip title={`${s.subject || (s.scheduleType === 'CEREMONY' ? 'Chào cờ' : 'Sinh hoạt')}${s.scheduleType === 'CEREMONY' ? ' • Toàn trường' : ` • Lớp ${s.classroomName}`}${s.roomName ? ` • Phòng ${s.roomName}` : ''}`} arrow>
                             <Box sx={{ cursor: 'default' }}>
                               <Typography variant="body2" sx={{ fontWeight: 700, color: t.ink, fontSize: '0.82rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                                 {subjectLabel}
@@ -160,6 +160,11 @@ export default function TeacherSchedule() {
                               <Typography variant="caption" sx={{ color: t.muted, display: 'block', fontSize: '0.7rem' }}>
                                 {s.scheduleType === 'CEREMONY' ? 'Toàn trường' : (s.classroomName ? `Lớp ${s.classroomName}` : '—')}
                               </Typography>
+                              {s.roomName && (
+                                <Typography variant="caption" sx={{ color: t.primary, display: 'block', fontSize: '0.68rem', whiteSpace: 'nowrap' }}>
+                                  P. {s.roomName}
+                                </Typography>
+                              )}
                             </Box>
                           </Tooltip>
                         ) : null}

@@ -43,16 +43,46 @@ const NAV_ITEMS = {
       children: [
         { label: 'Năm học & Học kỳ', path: '/admin/semesters' },
         { label: 'Thời khóa biểu', path: '/admin/schedules' },
+        { label: 'Phòng học', path: '/admin/rooms' },
+        { label: 'Duyệt yêu cầu phòng', path: '/admin/room-requests' },
+      ],
+    },
+    { label: 'Đơn nghỉ', path: '/admin/leave-requests' },
+    {
+      label: 'Thông báo',
+      children: [
+        { label: 'Thông báo', path: '/admin/announcements' },
+        { label: 'Nhắc việc', path: '/admin/reminders' },
+        { label: 'Nhật ký thao tác', path: '/admin/audit-logs' },
       ],
     },
     { label: 'Thống kê', path: '/admin/statistics' },
   ],
   [ROLES.TEACHER]: [
     { label: 'Tổng quan', path: '/dashboard' },
-    { label: 'Lớp chủ nhiệm', path: '/teacher/homeroom' },
-    { label: 'Lớp giảng dạy', path: '/teacher/teaching' },
-    { label: 'Hạnh kiểm', path: '/teacher/conduct' },
-    { label: 'Lịch dạy', path: '/teacher/schedule' },
+    {
+      label: 'Lớp học',
+      children: [
+        { label: 'Lớp chủ nhiệm', path: '/teacher/homeroom' },
+        { label: 'Lớp giảng dạy', path: '/teacher/teaching' },
+        { label: 'Hạnh kiểm', path: '/teacher/conduct' },
+      ],
+    },
+    {
+      label: 'Lịch & phòng',
+      children: [
+        { label: 'Lịch dạy', path: '/teacher/schedule' },
+        { label: 'Phòng học', path: '/teacher/rooms' },
+      ],
+    },
+    { label: 'Đơn nghỉ', path: '/teacher/leave' },
+    {
+      label: 'Thông báo',
+      children: [
+        { label: 'Thông báo', path: '/teacher/announcements' },
+        { label: 'Nhắc việc', path: '/teacher/reminders' },
+      ],
+    },
     { label: 'Thống kê', path: '/teacher/statistics' },
     { label: 'Hồ sơ', path: '/teacher/profile' },
   ],
@@ -61,6 +91,7 @@ const NAV_ITEMS = {
     { label: 'Bảng điểm', path: '/student/grades' },
     { label: 'Hạnh kiểm', path: '/student/conduct' },
     { label: 'Thời khóa biểu', path: '/student/schedule' },
+    { label: 'Đơn nghỉ', path: '/student/leave' },
     { label: 'Hồ sơ', path: '/student/profile' },
   ],
 };

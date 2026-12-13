@@ -37,6 +37,19 @@ const TeacherStatistics = lazy(() => import('./pages/teacher/TeacherStatistics')
 const TeacherStudentDetail = lazy(() => import('./pages/teacher/TeacherStudentDetail'));
 const TeacherConduct = lazy(() => import('./pages/teacher/TeacherConduct'));
 
+// === Phòng học, đơn nghỉ, hồ sơ HS, thông báo ===
+const RoomManagement = lazy(() => import('./pages/admin/RoomManagement'));
+const RoomRequests = lazy(() => import('./pages/admin/RoomRequests'));
+const LeaveRequestsAdmin = lazy(() => import('./pages/admin/LeaveRequestsAdmin'));
+const AuditLogs = lazy(() => import('./pages/admin/AuditLogs'));
+const TeacherRooms = lazy(() => import('./pages/teacher/TeacherRooms'));
+const LeavePage = lazy(() => import('./pages/shared/LeavePage'));
+const StudentRecordPage = lazy(() => import('./pages/shared/StudentRecordPage'));
+const AnnouncementManagement = lazy(() => import('./pages/shared/AnnouncementManagement'));
+const ReminderManagement = lazy(() => import('./pages/shared/ReminderManagement'));
+const NotificationsPage = lazy(() => import('./pages/shared/NotificationsPage'));
+const NotificationDetailPage = lazy(() => import('./pages/shared/NotificationsPage').then((m) => ({ default: m.NotificationDetailPage })));
+
 // === Trang khác ===
 const StudentConduct = lazy(() => import('./pages/student/StudentConduct'));
 
@@ -79,6 +92,8 @@ export default function App() {
         {/* Trang bảo vệ — bọc trong MainLayout (sidebar + header) */}
         <Route element={<ProtectedRoute><MainLayout /></ProtectedRoute>}>
           <Route path="/dashboard" element={<DashboardPage />} />
+          <Route path="/notifications" element={<NotificationsPage />} />
+          <Route path="/notifications/:id" element={<NotificationDetailPage />} />
 
           {/* Admin */}
           <Route path="/admin/users" element={<UserManagement />} />
@@ -90,12 +105,20 @@ export default function App() {
           <Route path="/admin/semesters" element={<SemesterManagement />} />
           <Route path="/admin/statistics" element={<AdminStatistics />} />
           <Route path="/admin/registrations" element={<RegistrationApprovals />} />
+          <Route path="/admin/students/:studentId/profile" element={<StudentRecordPage />} />
+          <Route path="/admin/rooms" element={<RoomManagement />} />
+          <Route path="/admin/room-requests" element={<RoomRequests />} />
+          <Route path="/admin/leave-requests" element={<LeaveRequestsAdmin />} />
+          <Route path="/admin/announcements" element={<AnnouncementManagement />} />
+          <Route path="/admin/reminders" element={<ReminderManagement />} />
+          <Route path="/admin/audit-logs" element={<AuditLogs />} />
 
           {/* Học sinh */}
           <Route path="/student/profile" element={<StudentProfile />} />
           <Route path="/student/grades" element={<StudentGrades />} />
           <Route path="/student/schedule" element={<StudentSchedule />} />
           <Route path="/student/conduct" element={<StudentConduct />} />
+          <Route path="/student/leave" element={<LeavePage />} />
 
           {/* Giáo viên */}
           <Route path="/teacher/profile" element={<TeacherProfile />} />
@@ -105,6 +128,11 @@ export default function App() {
           <Route path="/teacher/statistics" element={<TeacherStatistics />} />
           <Route path="/teacher/students/:studentId" element={<TeacherStudentDetail />} />
           <Route path="/teacher/conduct" element={<TeacherConduct />} />
+          <Route path="/teacher/students/:studentId/profile" element={<StudentRecordPage />} />
+          <Route path="/teacher/rooms" element={<TeacherRooms />} />
+          <Route path="/teacher/leave" element={<LeavePage />} />
+          <Route path="/teacher/announcements" element={<AnnouncementManagement />} />
+          <Route path="/teacher/reminders" element={<ReminderManagement />} />
         </Route>
 
         {/* Mặc định: chuyển về trang đăng nhập */}

@@ -11,4 +11,6 @@ import lombok.experimental.FieldDefaults;
 public class SubjectRequest {
     String subjectName;
     String description;
+    /** Loại phòng môn học cần (NORMAL/LABORATORY/COMPUTER), null = không yêu cầu. */
+    com.example.student_service.entities.Room.Type requiredRoomType;
 }

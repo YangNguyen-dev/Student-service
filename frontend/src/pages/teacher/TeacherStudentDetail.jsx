@@ -85,11 +85,14 @@ export default function TeacherStudentDetail() {
           profile.academicYearName,
           currentSem && `${currentSem.name} — ${currentSem.academicYearName}`,
         ].filter(Boolean).join(' · ') || undefined}
-        actions={
+        actions={<>
           <Button variant="outlined" startIcon={<ArrowBackRounded />} onClick={() => navigate(-1)} sx={{ color: t.muted }}>
             Quay lại
           </Button>
-        }
+          <Button variant="contained" onClick={() => navigate(`/teacher/students/${studentId}/profile`)}>
+            Hồ sơ học sinh
+          </Button>
+        </>}
       />
 
       <Grid container spacing={3}>
