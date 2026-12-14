@@ -12,6 +12,7 @@ import {
   CloseRounded, ExpandLessRounded, ExpandMoreRounded,
   SearchRounded, HomeRounded, MenuBookRounded, GradeRounded, CalendarMonthRounded,
   CampaignRounded, PersonRounded, GroupsRounded, BarChartRounded,
+  ChevronLeftRounded, ChevronRightRounded,
 } from '@mui/icons-material';
 import { ROLES, ROLE_LABELS } from '../constants';
 import NotificationBell from './NotificationBell';
@@ -20,6 +21,7 @@ import { Monogram } from './ui';
 
 const MAST_HEIGHT = 64;
 const SIDEBAR_WIDTH = 232;
+const SIDEBAR_COLLAPSED_WIDTH = 72;
 
 const NAV_ITEMS = {
   [ROLES.ADMIN]: [
@@ -89,12 +91,13 @@ const NAV_ITEMS = {
     { label: 'Hồ sơ', path: '/teacher/profile' },
   ],
   [ROLES.STUDENT]: [
-    { label: 'Tổng quan', path: '/dashboard' },
-    { label: 'Bảng điểm', path: '/student/grades' },
-    { label: 'Hạnh kiểm', path: '/student/conduct' },
+    { label: 'Trang chủ', path: '/dashboard' },
+    { label: 'Điểm số', path: '/student/grades' },
     { label: 'Thời khóa biểu', path: '/student/schedule' },
+    { label: 'Thông báo', path: '/notifications' },
+    { label: 'Hoạt động', path: '/student/conduct' },
+    { label: 'Cá nhân', path: '/student/profile' },
     { label: 'Đơn nghỉ', path: '/student/leave' },
-    { label: 'Hồ sơ', path: '/student/profile' },
   ],
 };
 
@@ -107,14 +110,21 @@ export default function MainLayout() {
   const t = useTokens();
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(
+    () => localStorage.getItem('sidebar-collapsed') === 'true',
+  );
   const scrollRef = useRef(null);
 
   const [searchValue, setSearchValue] = useState(null);
   const [navExpansion, setNavExpansion] = useState({ path: location.pathname, label: undefined });
 
   useEffect(() => { window.scrollTo({ top: 0 }); }, [location.pathname]);
+  useEffect(() => {
+    localStorage.setItem('sidebar-collapsed', String(sidebarCollapsed));
+  }, [sidebarCollapsed]);
 
   const navItems = NAV_ITEMS[user?.role] || NAV_ITEMS[ROLES.STUDENT];
+  const sidebarWidth = sidebarCollapsed ? SIDEBAR_COLLAPSED_WIDTH : SIDEBAR_WIDTH;
   const currentExpanded = navExpansion.path === location.pathname ? navExpansion.label : undefined;
   const toggleNavGroup = (label, expanded) => {
     setNavExpansion({ path: location.pathname, label: expanded ? '' : label });
@@ -155,24 +165,32 @@ export default function MainLayout() {
       {/* ═══ HEADER ═══ */}
       {!isMobile && (
         <Box component="aside" sx={{
-          position: 'fixed', inset: '0 auto 0 0', width: SIDEBAR_WIDTH, zIndex: 1201,
+        position: 'fixed', inset: '0 auto 0 0', width: sidebarWidth, zIndex: 1201,
           display: 'flex', flexDirection: 'column', px: 1.5, py: 2.25,
           color: '#fff', background: 'linear-gradient(180deg, #1d3e72 0%, #172e55 52%, #142849 100%)',
           borderRight: '1px solid rgba(255,255,255,.08)',
           boxShadow: '8px 0 28px rgba(20,40,73,.08)',
+        overflow: 'hidden', transition: 'width .22s ease',
         }}>
-          <Box onClick={() => navigate('/dashboard')} sx={{ display: 'flex', alignItems: 'center', gap: 1.25, px: 1, mb: 3.25, cursor: 'pointer' }}>
-            <Box sx={{ p: 0.6, borderRadius: 2, backgroundColor: 'rgba(255,255,255,.12)', boxShadow: 'inset 0 0 0 1px rgba(255,255,255,.12)' }}>
-              <Monogram inverse size={36} />
+          <Box onClick={() => navigate('/dashboard')} sx={{
+            display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center',
+          px: 0.5, mb: sidebarCollapsed ? 2 : 3.25, cursor: 'pointer',
+          }}>
+            <Box sx={{
+            p: sidebarCollapsed ? 0.55 : 1, mb: sidebarCollapsed ? 0 : 1.1,
+            borderRadius: 3, backgroundColor: 'rgba(255,255,255,.1)',
+              boxShadow: 'inset 0 0 0 1px rgba(255,255,255,.12)',
+            }}>
+            <Monogram inverse size={sidebarCollapsed ? 38 : 52} />
             </Box>
-            <Box sx={{ minWidth: 0 }}>
-              <Typography sx={{ fontWeight: 700, fontSize: '0.96rem', lineHeight: 1.25, color: '#fff', letterSpacing: '-.01em' }}>
+          {!sidebarCollapsed && <Box sx={{ minWidth: 0 }}>
+              <Typography sx={{ fontWeight: 700, fontSize: '0.94rem', lineHeight: 1.3, color: '#fff', letterSpacing: '-.01em' }}>
                 Quản lý Học tập
               </Typography>
               <Typography sx={{ fontSize: '0.66rem', color: 'rgba(255,255,255,.66)' }}>
-                Tri thức · Tương lai
+                Tri thức · Ước mơ · Tương lai
               </Typography>
-            </Box>
+          </Box>}
           </Box>
 
           <List component="nav" aria-label="Điều hướng chính" sx={{ p: 0, display: 'grid', alignContent: 'start', gap: 0.6, flex: 1, overflowY: 'auto' }}>
@@ -180,15 +198,17 @@ export default function MainLayout() {
               const active = isGroupActive(item);
               const expanded = currentExpanded === undefined ? active : currentExpanded === item.label;
               const icon = item.path === '/dashboard' ? <HomeRounded />
-                : item.label === 'Bảng điểm' ? <GradeRounded />
+                : item.label === 'Bảng điểm' || item.label === 'Điểm số' ? <GradeRounded />
                   : item.label === 'Thời khóa biểu' || item.label === 'Lịch & phòng' || item.label === 'Thời gian' ? <CalendarMonthRounded />
                     : item.label === 'Thông báo' ? <CampaignRounded />
-                      : item.label === 'Hồ sơ' ? <PersonRounded />
-                        : item.label === 'Nhân sự' || item.label === 'Lớp học' ? <GroupsRounded />
+                      : item.label === 'Hồ sơ' || item.label === 'Cá nhân' ? <PersonRounded />
+                        : item.label === 'Nhân sự' || item.label === 'Lớp học' || item.label === 'Hoạt động' ? <GroupsRounded />
                           : item.label === 'Đào tạo' ? <MenuBookRounded />
                             : <BarChartRounded />;
               const buttonSx = {
-                minHeight: 44, borderRadius: 1.5, px: 1.25, color: active ? '#fff' : 'rgba(255,255,255,.76)',
+                minHeight: 44, borderRadius: 1.5, px: sidebarCollapsed ? 0 : 1.25,
+                justifyContent: sidebarCollapsed ? 'center' : 'flex-start',
+                color: active ? '#fff' : 'rgba(255,255,255,.76)',
                 transition: 'background .18s ease, color .18s ease, transform .18s ease',
                 '&:hover': { backgroundColor: 'rgba(255,255,255,.1)', color: '#fff' },
                 ...(active ? {
@@ -202,20 +222,32 @@ export default function MainLayout() {
               return (
                 <Box key={item.label}>
                   <ListItem disablePadding>
-                    <ListItemButton
-                      onClick={() => item.children
-                        ? toggleNavGroup(item.label, expanded)
-                        : navigate(item.path)}
-                      sx={buttonSx}
-                    >
-                      <Box sx={{ display: 'flex', mr: 1.25, '& .MuiSvgIcon-root': { fontSize: 21 } }}>{icon}</Box>
-                      <ListItemText primary={item.label} primaryTypographyProps={{ fontSize: '0.84rem', fontWeight: active ? 700 : 500 }} />
-                      {item.children && (expanded
-                        ? <ExpandLessRounded sx={{ fontSize: 18 }} />
-                        : <ExpandMoreRounded sx={{ fontSize: 18 }} />)}
-                    </ListItemButton>
+                    <Tooltip title={sidebarCollapsed ? item.label : ''} placement="right" disableHoverListener={!sidebarCollapsed}>
+                      <ListItemButton
+                        onClick={() => {
+                          if (!item.children) navigate(item.path);
+                          else if (sidebarCollapsed) {
+                            setSidebarCollapsed(false);
+                            setNavExpansion({ path: location.pathname, label: item.label });
+                          } else toggleNavGroup(item.label, expanded);
+                        }}
+                        aria-label={sidebarCollapsed ? item.label : undefined}
+                        sx={buttonSx}
+                      >
+                        <Box sx={{
+                          display: 'flex', mr: sidebarCollapsed ? 0 : 1.25,
+                          '& .MuiSvgIcon-root': { fontSize: 21 },
+                        }}>{icon}</Box>
+                        {!sidebarCollapsed && (
+                          <ListItemText primary={item.label} primaryTypographyProps={{ fontSize: '0.84rem', fontWeight: active ? 700 : 500 }} />
+                        )}
+                        {item.children && !sidebarCollapsed && (expanded
+                          ? <ExpandLessRounded sx={{ fontSize: 18 }} />
+                          : <ExpandMoreRounded sx={{ fontSize: 18 }} />)}
+                      </ListItemButton>
+                    </Tooltip>
                   </ListItem>
-                  {item.children && (
+                  {item.children && !sidebarCollapsed && (
                     <Collapse in={expanded} timeout="auto" unmountOnExit>
                       <List disablePadding>
                         {item.children.map((child) => {
@@ -240,10 +272,26 @@ export default function MainLayout() {
               );
             })}
           </List>
-          <Box sx={{ px: 1, pt: 2, mt: 2, borderTop: '1px solid rgba(255,255,255,.16)' }}>
-            <Typography sx={{ color: 'rgba(255,255,255,.78)', fontSize: '0.77rem', fontStyle: 'italic', lineHeight: 1.6 }}>
-              Cùng nhau vươn tới tương lai!
-            </Typography>
+          <Box sx={{
+            px: sidebarCollapsed ? 0 : 1, pt: 1.5, mt: 1.5,
+            borderTop: '1px solid rgba(255,255,255,.16)',
+            display: 'flex', alignItems: 'center',
+            justifyContent: sidebarCollapsed ? 'center' : 'space-between',
+          }}>
+            {!sidebarCollapsed && (
+              <Typography sx={{ color: 'rgba(255,255,255,.78)', fontSize: '0.7rem', fontStyle: 'italic', lineHeight: 1.5 }}>
+                Cùng nhau vươn tới tương lai!
+              </Typography>
+            )}
+            <Tooltip title={sidebarCollapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'} placement="right">
+              <IconButton
+                onClick={() => setSidebarCollapsed((collapsed) => !collapsed)}
+                aria-label={sidebarCollapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'}
+                sx={{ color: 'rgba(255,255,255,.85)', '&:hover': { backgroundColor: 'rgba(255,255,255,.12)' } }}
+              >
+                {sidebarCollapsed ? <ChevronRightRounded /> : <ChevronLeftRounded />}
+              </IconButton>
+            </Tooltip>
           </Box>
         </Box>
       )}
@@ -253,7 +301,7 @@ export default function MainLayout() {
         color: t.ink, zIndex: 1200, backdropFilter: 'blur(14px)',
         borderBottom: `1px solid ${t.border}`,
         boxShadow: t.isDark ? '0 5px 20px rgba(0,0,0,.14)' : '0 5px 20px rgba(30,58,98,.055)',
-        ml: { md: `${SIDEBAR_WIDTH}px` }, width: { md: `calc(100% - ${SIDEBAR_WIDTH}px)` },
+        ml: { md: `${sidebarWidth}px` }, width: { md: `calc(100% - ${sidebarWidth}px)` },
       }}>
         {/* Masthead */}
         <Toolbar disableGutters sx={{
@@ -269,7 +317,7 @@ export default function MainLayout() {
             </Box>
           </Box>}
 
-          <Box sx={{ flex: 1 }} />
+          {isMobile && <Box sx={{ flex: 1 }} />}
 
           {!isMobile && (
             <Autocomplete
@@ -418,7 +466,7 @@ export default function MainLayout() {
 
       {/* ═══ MAIN CONTENT ═══ */}
       <Box ref={scrollRef} id="main-scroll-container" sx={{
-        pt: `${headerHeight}px`, minHeight: '100vh', ml: { md: `${SIDEBAR_WIDTH}px` },
+        pt: `${headerHeight}px`, minHeight: '100vh', ml: { md: `${sidebarWidth}px` },
       }}>
         <Box id="main-content" component="main" key={location.pathname} className="page-enter"
           sx={{ px: { xs: 2, md: 3 }, py: { xs: 2.5, md: 3 }, width: '100%', maxWidth: 1680, mx: 'auto' }}>

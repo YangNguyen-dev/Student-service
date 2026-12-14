@@ -8,7 +8,8 @@ import {
 import {
   PeopleRounded, SchoolRounded, PersonRounded, ClassRounded, BookRounded,
   GradeRounded, ScheduleRounded, HomeRounded, ChevronRightRounded,
-  TrendingUpRounded, CampaignRounded, ArrowForwardRounded,
+  TrendingUpRounded, CampaignRounded, ArrowForwardRounded, MenuBookRounded,
+  StarRounded, EmojiEventsRounded,
 } from '@mui/icons-material';
 import { studentService } from '../services/studentService';
 import { teacherService } from '../services/teacherService';
@@ -38,6 +39,14 @@ const WEEKDAY_NAMES = ['Chủ nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Th
 const formatToday = () => {
   const d = new Date();
   return `${WEEKDAY_NAMES[d.getDay()]}, ${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}`;
+};
+const formatRelativeTime = (value) => {
+  const timestamp = new Date(value).getTime();
+  if (!Number.isFinite(timestamp)) return '';
+  const minutes = Math.max(0, Math.floor((Date.now() - timestamp) / 60000));
+  if (minutes < 60) return minutes < 1 ? 'Vừa xong' : `${minutes} phút trước`;
+  if (minutes < 1440) return `${Math.floor(minutes / 60)} giờ trước`;
+  return `${Math.floor(minutes / 1440)} ngày trước`;
 };
 
 /* ───── Khối trình bày dùng chung trong trang ───── */
@@ -196,8 +205,8 @@ function StudentDashboard({ user, navigate }) {
   const excellentCount = grades.filter(g => g.averageScore >= 8).length;
 
   const avatarUrl = profile?.avatarUrl
-    ? `http://localhost:8080${profile.avatarUrl}`
-    : user?.avatarUrl ? `http://localhost:8080${user.avatarUrl}` : null;
+    ? `/api${profile.avatarUrl}`
+    : user?.avatarUrl ? `/api${user.avatarUrl}` : null;
 
   if (loading) return <DashboardSkeleton />;
 
@@ -221,24 +230,32 @@ function StudentDashboard({ user, navigate }) {
   return (
     <Box sx={{ display: 'grid', gap: 2.25 }}>
       <Box sx={{
-        minHeight: { xs: 180, md: 194 }, borderRadius: 2.5, overflow: 'hidden', position: 'relative',
-        display: 'flex', alignItems: 'center', px: { xs: 2.5, md: 4 }, py: 3,
-        color: '#fff', background: 'linear-gradient(112deg, #1d4e8d 0%, #397fbe 48%, #15345e 100%)',
+        minHeight: { xs: 168, md: 174 }, borderRadius: 2.5, overflow: 'hidden', position: 'relative',
+        display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+        px: { xs: 2.5, md: 4 }, py: 3,
+        color: '#fff', background: 'linear-gradient(105deg, #1d4e8d 0%, #397fbe 48%, #15345e 100%)',
         '&::before': {
-          content: '""', position: 'absolute', inset: '0 0 0 42%', opacity: 0.4,
-          background: 'radial-gradient(ellipse at 70% 20%, #c3e6ff 0 2%, transparent 42%), linear-gradient(160deg, transparent 40%, #183b62 41% 47%, transparent 48%), linear-gradient(170deg, transparent 48%, #245477 49% 58%, transparent 59%), linear-gradient(180deg, transparent 55%, #264d59 56%)',
+          content: '""', position: 'absolute', inset: 0, pointerEvents: 'none',
+          background: 'radial-gradient(ellipse at 78% 15%, rgba(196,226,255,.32), transparent 30%), radial-gradient(ellipse at 92% 105%, rgba(8,31,66,.62), transparent 42%), linear-gradient(90deg, rgba(13,43,83,.12), transparent 60%)',
         },
       }}>
         <Box sx={{ position: 'relative', zIndex: 1, maxWidth: 700 }}>
-          <Typography sx={{ fontWeight: 700, fontSize: { xs: '1.65rem', md: '2.15rem' }, lineHeight: 1.2, mb: 0.75 }}>
-            Chào mừng bạn trở lại, {name?.split(' ').slice(-1)[0] || 'bạn'}!
+          <Typography sx={{ fontWeight: 700, fontSize: { xs: '1.55rem', md: '2rem' }, lineHeight: 1.2, mb: 0.75 }}>
+            Chào mừng bạn trở lại!
           </Typography>
           <Typography sx={{ color: 'rgba(255,255,255,.88)', fontSize: { xs: '0.95rem', md: '1.1rem' } }}>
             Học tập chăm chỉ – Vững bước tương lai
           </Typography>
-          <Typography sx={{ mt: 1.75, fontSize: '0.78rem', color: 'rgba(255,255,255,.72)' }}>
-            {formatToday()} {profile?.classroomName ? ` · Lớp ${profile.classroomName}` : ''}
+          <Box sx={{ mt: 1.5, width: 70, height: 3, borderRadius: 9, backgroundColor: 'rgba(255,255,255,.76)' }} />
+        </Box>
+        <Box sx={{
+          position: 'relative', zIndex: 1, display: { xs: 'none', md: 'block' },
+          mr: { md: 1.5 }, maxWidth: 245, textAlign: 'right',
+        }}>
+          <Typography sx={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: '1.1rem', lineHeight: 1.55, color: 'rgba(255,255,255,.92)' }}>
+            “Tri thức hôm nay,<br />thành công ngày mai”
           </Typography>
+          <Box sx={{ mt: 1, ml: 'auto', width: 82, height: 2, borderRadius: 9, backgroundColor: 'rgba(255,255,255,.78)', transform: 'rotate(-8deg)' }} />
         </Box>
       </Box>
 
@@ -278,7 +295,8 @@ function StudentDashboard({ user, navigate }) {
               <TableHead>
                 <TableRow>
                   <TableCell sx={{ width: 100 }}>Thứ</TableCell>
-                  <TableCell>Lịch học</TableCell>
+                  <TableCell>Buổi sáng</TableCell>
+                  <TableCell>Buổi chiều</TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
@@ -288,16 +306,18 @@ function StudentDashboard({ user, navigate }) {
                   return (
                     <TableRow key={day.key}>
                       <TableCell sx={{ color: t.primary, fontWeight: 700, whiteSpace: 'nowrap' }}>{day.label}</TableCell>
-                      <TableCell sx={{ py: 1 }}>
-                        {lessons.length ? lessons.map((lesson, index) => (
+                      {[lessons.filter((lesson) => lesson.period <= 3), lessons.filter((lesson) => lesson.period > 3)].map((session, sessionIndex) => (
+                        <TableCell key={sessionIndex} sx={{ py: 1 }}>
+                        {session.length ? session.map((lesson, index) => (
                           <Typography key={`${lesson.period}-${index}`} variant="body2" sx={{ lineHeight: 1.55 }}>
                             <Box component="span" sx={{ color: t.ink, fontWeight: 500 }}>
                               {lesson.scheduleType === 'CEREMONY' ? 'Chào cờ' : lesson.scheduleType === 'HOMEROOM' ? 'Sinh hoạt lớp' : lesson.subject}
                             </Box>
-                            <Box component="span" sx={{ color: t.muted }}> · Tiết {lesson.period}</Box>
+                            <Box component="span" sx={{ color: t.muted, display: 'block', fontSize: '0.72rem' }}>Tiết {lesson.period}</Box>
                           </Typography>
                         )) : <Typography variant="body2" sx={{ color: t.faint }}>—</Typography>}
                       </TableCell>
+                      ))}
                     </TableRow>
                   );
                 })}
@@ -333,7 +353,7 @@ function StudentDashboard({ user, navigate }) {
                   </Typography>
                 </Box>
                 <Typography variant="caption" sx={{ color: t.faint, whiteSpace: 'nowrap' }}>
-                  {item.createdAt ? new Date(item.createdAt).toLocaleDateString('vi-VN') : ''}
+                  {formatRelativeTime(item.createdAt)}
                 </Typography>
               </Box>
             )) : <EmptyState title="Chưa có thông báo mới" sx={{ py: 3 }} />}
@@ -395,15 +415,18 @@ function StudentDashboard({ user, navigate }) {
               </Typography>
               <Typography variant="body2" sx={{ color: t.primary, fontStyle: 'italic', mt: 1 }}>“Học tốt – Rèn luyện tốt”</Typography>
               <Box sx={{ display: 'flex', justifyContent: 'space-around', mt: 2, pt: 1.5, borderTop: `1px solid ${t.border}` }}>
-                <Box>
+                <Box sx={{ textAlign: 'center' }}>
+                  <MenuBookRounded sx={{ color: t.primary, fontSize: 19 }} />
                   <Typography sx={{ color: t.primary, fontWeight: 700, fontSize: '1.15rem' }}>{grades.length}</Typography>
                   <Typography variant="caption" sx={{ color: t.muted }}>Môn học</Typography>
                 </Box>
-                <Box>
+                <Box sx={{ textAlign: 'center' }}>
+                  <StarRounded sx={{ color: '#e5ad41', fontSize: 19 }} />
                   <Typography sx={{ color: t.primary, fontWeight: 700, fontSize: '1.15rem' }}>{grades.length ? average.toFixed(1) : '—'}</Typography>
                   <Typography variant="caption" sx={{ color: t.muted }}>Điểm TB</Typography>
                 </Box>
-                <Box>
+                <Box sx={{ textAlign: 'center' }}>
+                  <EmojiEventsRounded sx={{ color: '#e5ad41', fontSize: 19 }} />
                   <Typography sx={{ color: t.primary, fontWeight: 700, fontSize: '1.15rem' }}>{excellentCount}</Typography>
                   <Typography variant="caption" sx={{ color: t.muted }}>Môn Giỏi</Typography>
                 </Box>
