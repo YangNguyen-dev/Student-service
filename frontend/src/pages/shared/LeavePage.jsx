@@ -5,8 +5,8 @@ import { AddRounded } from '@mui/icons-material';
 import { PageHeader, Section } from '../../components/ui';
 import { LEAVE_STATUS, useToast } from '../../components/featureUtils';
 import { leaveService, errMsg } from '../../services/featureServices';
-import { useConfirm } from '../../context/ConfirmContext';
-import { useAuth } from '../../context/AuthContext';
+import { useConfirm } from '../../context/useConfirm';
+import { useAuth } from '../../context/useAuth';
 import { LeaveDetailDialog, LeaveFormDialog, LeaveTable } from './LeaveComponents';
 
 /**

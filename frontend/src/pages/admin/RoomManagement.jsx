@@ -8,7 +8,7 @@ import { PageHeader, Section, EmptyState, Tag } from '../../components/ui';
 import { WeekCalendar, ReasonDialog } from '../../components/feature';
 import { ROOM_TYPES, useToast } from '../../components/featureUtils';
 import { roomService, errMsg } from '../../services/featureServices';
-import { useConfirm } from '../../context/ConfirmContext';
+import { useConfirm } from '../../context/useConfirm';
 import { useTokens } from '../../theme/tokens';
 
 const EMPTY = { name: '', type: 'NORMAL', capacity: '', building: '', floor: '', description: '' };

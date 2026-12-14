@@ -9,7 +9,7 @@ import { StatusTag } from '../../components/feature';
 import { BOOKING_STATUS, DAY_LABELS, ROOM_TYPES, fmtDate, isoDate, periodRange, useToast } from '../../components/featureUtils';
 import { roomService, errMsg } from '../../services/featureServices';
 import { teacherService } from '../../services/teacherService';
-import { useConfirm } from '../../context/ConfirmContext';
+import { useConfirm } from '../../context/useConfirm';
 import { useTokens } from '../../theme/tokens';
 import { RoomCalendarTab } from '../admin/RoomManagement';
 

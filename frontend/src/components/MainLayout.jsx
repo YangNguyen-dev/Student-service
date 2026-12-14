@@ -1,23 +1,25 @@
 import { useState, useEffect, useRef } from 'react';
-import { useAuth } from '../context/AuthContext';
-import { useThemeMode } from '../context/ThemeContext';
+import { useAuth } from '../context/useAuth';
+import { useThemeMode } from '../context/useThemeMode';
 import { useNavigate, useLocation, Outlet } from 'react-router-dom';
 import {
-  Box, AppBar, Toolbar, Typography, IconButton, Avatar, Tooltip,
-  useMediaQuery, useTheme, Button, Drawer, List, ListItem, ListItemButton,
-  ListItemText, Divider, Menu, MenuItem as MuiMenuItem, Collapse,
+  Box, AppBar, Toolbar, Typography, IconButton, Avatar, Tooltip, Autocomplete, TextField,
+  useMediaQuery, useTheme, Drawer, List, ListItem, ListItemButton,
+  ListItemText, Divider, Collapse,
 } from '@mui/material';
 import {
   MenuRounded, LogoutOutlined, LightModeOutlined, DarkModeOutlined,
-  CloseRounded, KeyboardArrowDownRounded, ExpandLessRounded, ExpandMoreRounded,
+  CloseRounded, ExpandLessRounded, ExpandMoreRounded,
+  SearchRounded, HomeRounded, MenuBookRounded, GradeRounded, CalendarMonthRounded,
+  CampaignRounded, PersonRounded, GroupsRounded, BarChartRounded,
 } from '@mui/icons-material';
 import { ROLES, ROLE_LABELS } from '../constants';
 import NotificationBell from './NotificationBell';
-import { useTokens, FONT_SERIF } from '../theme/tokens';
+import { useTokens } from '../theme/tokens';
 import { Monogram } from './ui';
 
-const MAST_HEIGHT = 56;
-const NAV_HEIGHT = 44;
+const MAST_HEIGHT = 64;
+const SIDEBAR_WIDTH = 232;
 
 const NAV_ITEMS = {
   [ROLES.ADMIN]: [
@@ -107,21 +109,24 @@ export default function MainLayout() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const scrollRef = useRef(null);
 
-  // Dropdown menu (desktop)
-  const [menuAnchor, setMenuAnchor] = useState(null);
-  const [menuItems, setMenuItems] = useState([]);
-  const [menuLabel, setMenuLabel] = useState('');
-
-  // Mobile collapse
-  const [mobileExpanded, setMobileExpanded] = useState('');
+  const [searchValue, setSearchValue] = useState(null);
+  const [navExpansion, setNavExpansion] = useState({ path: location.pathname, label: undefined });
 
   useEffect(() => { window.scrollTo({ top: 0 }); }, [location.pathname]);
 
   const navItems = NAV_ITEMS[user?.role] || NAV_ITEMS[ROLES.STUDENT];
+  const currentExpanded = navExpansion.path === location.pathname ? navExpansion.label : undefined;
+  const toggleNavGroup = (label, expanded) => {
+    setNavExpansion({ path: location.pathname, label: expanded ? '' : label });
+  };
+
   const roleLabel = ROLE_LABELS[user?.role] || '';
   const avatarSrc = user?.avatarUrl ? `/api${user.avatarUrl}` : undefined;
   const displayName = user?.fullName || user?.username;
-  const headerHeight = isMobile ? MAST_HEIGHT : MAST_HEIGHT + NAV_HEIGHT;
+  const headerHeight = MAST_HEIGHT;
+  const searchOptions = navItems.flatMap((item) => item.children || [item])
+    .filter((item) => item.path)
+    .map((item) => ({ label: item.label, path: item.path }));
 
   const handleLogout = () => { logout(); navigate('/login', { replace: true }); };
 
@@ -131,54 +136,163 @@ export default function MainLayout() {
     return false;
   };
 
-  const handleOpenMenu = (event, item) => {
-    setMenuAnchor(event.currentTarget);
-    setMenuItems(item.children);
-    setMenuLabel(item.label);
-  };
-  const handleCloseMenu = () => {
-    setMenuAnchor(null);
-    setMenuItems([]);
-    setMenuLabel('');
-  };
-  const handleMenuItemClick = (path) => {
-    navigate(path);
-    handleCloseMenu();
-  };
-
   const goProfile = () => {
     const p = user?.role === ROLES.TEACHER ? '/teacher/profile'
       : user?.role === ROLES.STUDENT ? '/student/profile' : '/dashboard';
     navigate(p);
   };
 
-  const iconBtnSx = { color: t.muted, width: 34, height: 34, '&:hover': { color: t.ink, backgroundColor: t.subtle } };
+  const iconBtnSx = { color: t.muted, width: 38, height: 38, '&:hover': { color: t.ink, backgroundColor: t.subtle } };
 
   return (
-    <Box sx={{ minHeight: '100vh', backgroundColor: t.bg }}>
+    <Box sx={{
+      minHeight: '100vh', backgroundColor: t.bg,
+      backgroundImage: t.isDark
+        ? 'radial-gradient(ellipse at 86% 0%, rgba(73,132,215,.1), transparent 34rem)'
+        : 'radial-gradient(ellipse at 86% 0%, rgba(73,132,215,.09), transparent 34rem)',
+    }}>
 
       {/* ═══ HEADER ═══ */}
-      <AppBar position="fixed" elevation={0} sx={{ backgroundColor: t.paper, color: t.ink, zIndex: 1200 }}>
-        {/* Masthead */}
-        <Toolbar disableGutters sx={{
-          minHeight: `${MAST_HEIGHT}px !important`, height: MAST_HEIGHT, px: { xs: 2, md: 4 }, gap: 1.5,
-          borderBottom: `1px solid ${t.border}`,
+      {!isMobile && (
+        <Box component="aside" sx={{
+          position: 'fixed', inset: '0 auto 0 0', width: SIDEBAR_WIDTH, zIndex: 1201,
+          display: 'flex', flexDirection: 'column', px: 1.5, py: 2.25,
+          color: '#fff', background: 'linear-gradient(180deg, #1d3e72 0%, #172e55 52%, #142849 100%)',
+          borderRight: '1px solid rgba(255,255,255,.08)',
+          boxShadow: '8px 0 28px rgba(20,40,73,.08)',
         }}>
-          <Box onClick={() => navigate('/dashboard')} sx={{ display: 'flex', alignItems: 'center', gap: 1.25, cursor: 'pointer', minWidth: 0 }}>
-            <Monogram />
+          <Box onClick={() => navigate('/dashboard')} sx={{ display: 'flex', alignItems: 'center', gap: 1.25, px: 1, mb: 3.25, cursor: 'pointer' }}>
+            <Box sx={{ p: 0.6, borderRadius: 2, backgroundColor: 'rgba(255,255,255,.12)', boxShadow: 'inset 0 0 0 1px rgba(255,255,255,.12)' }}>
+              <Monogram inverse size={36} />
+            </Box>
             <Box sx={{ minWidth: 0 }}>
-              <Typography sx={{ fontFamily: FONT_SERIF, fontWeight: 600, fontSize: '1.05rem', lineHeight: 1.15, color: t.ink, whiteSpace: 'nowrap' }}>
+              <Typography sx={{ fontWeight: 700, fontSize: '0.96rem', lineHeight: 1.25, color: '#fff', letterSpacing: '-.01em' }}>
                 Quản lý Học tập
               </Typography>
-              {!isMobile && (
-                <Typography sx={{ fontSize: '0.7rem', color: t.faint, lineHeight: 1.2, letterSpacing: '0.02em' }}>
-                  Sổ điểm · Thời khóa biểu · Hồ sơ học sinh
-                </Typography>
-              )}
+              <Typography sx={{ fontSize: '0.66rem', color: 'rgba(255,255,255,.66)' }}>
+                Tri thức · Tương lai
+              </Typography>
             </Box>
           </Box>
 
+          <List component="nav" aria-label="Điều hướng chính" sx={{ p: 0, display: 'grid', alignContent: 'start', gap: 0.6, flex: 1, overflowY: 'auto' }}>
+            {navItems.map((item) => {
+              const active = isGroupActive(item);
+              const expanded = currentExpanded === undefined ? active : currentExpanded === item.label;
+              const icon = item.path === '/dashboard' ? <HomeRounded />
+                : item.label === 'Bảng điểm' ? <GradeRounded />
+                  : item.label === 'Thời khóa biểu' || item.label === 'Lịch & phòng' || item.label === 'Thời gian' ? <CalendarMonthRounded />
+                    : item.label === 'Thông báo' ? <CampaignRounded />
+                      : item.label === 'Hồ sơ' ? <PersonRounded />
+                        : item.label === 'Nhân sự' || item.label === 'Lớp học' ? <GroupsRounded />
+                          : item.label === 'Đào tạo' ? <MenuBookRounded />
+                            : <BarChartRounded />;
+              const buttonSx = {
+                minHeight: 44, borderRadius: 1.5, px: 1.25, color: active ? '#fff' : 'rgba(255,255,255,.76)',
+                transition: 'background .18s ease, color .18s ease, transform .18s ease',
+                '&:hover': { backgroundColor: 'rgba(255,255,255,.1)', color: '#fff' },
+                ...(active ? {
+                  background: 'linear-gradient(110deg, #3c72bd 0%, #315b9b 100%)',
+                  boxShadow: '0 5px 15px rgba(8,24,51,.24)',
+                  '&:hover': { background: 'linear-gradient(110deg, #3c72bd 0%, #315b9b 100%)' },
+                } : {}),
+                '& .MuiListItemIcon-root': { minWidth: 36, color: 'inherit' },
+              };
+
+              return (
+                <Box key={item.label}>
+                  <ListItem disablePadding>
+                    <ListItemButton
+                      onClick={() => item.children
+                        ? toggleNavGroup(item.label, expanded)
+                        : navigate(item.path)}
+                      sx={buttonSx}
+                    >
+                      <Box sx={{ display: 'flex', mr: 1.25, '& .MuiSvgIcon-root': { fontSize: 21 } }}>{icon}</Box>
+                      <ListItemText primary={item.label} primaryTypographyProps={{ fontSize: '0.84rem', fontWeight: active ? 700 : 500 }} />
+                      {item.children && (expanded
+                        ? <ExpandLessRounded sx={{ fontSize: 18 }} />
+                        : <ExpandMoreRounded sx={{ fontSize: 18 }} />)}
+                    </ListItemButton>
+                  </ListItem>
+                  {item.children && (
+                    <Collapse in={expanded} timeout="auto" unmountOnExit>
+                      <List disablePadding>
+                        {item.children.map((child) => {
+                          const childActive = location.pathname === child.path;
+                          return (
+                            <ListItem key={child.path} disablePadding>
+                              <ListItemButton onClick={() => navigate(child.path)} sx={{
+                                minHeight: 38, pl: 5.5, pr: 1, borderRadius: 1.5,
+                                color: childActive ? '#fff' : 'rgba(255,255,255,.68)',
+                                backgroundColor: childActive ? 'rgba(255,255,255,.13)' : 'transparent',
+                                '&:hover': { backgroundColor: 'rgba(255,255,255,.1)' },
+                              }}>
+                                <ListItemText primary={child.label} primaryTypographyProps={{ fontSize: '0.78rem', fontWeight: childActive ? 700 : 400 }} />
+                              </ListItemButton>
+                            </ListItem>
+                          );
+                        })}
+                      </List>
+                    </Collapse>
+                  )}
+                </Box>
+              );
+            })}
+          </List>
+          <Box sx={{ px: 1, pt: 2, mt: 2, borderTop: '1px solid rgba(255,255,255,.16)' }}>
+            <Typography sx={{ color: 'rgba(255,255,255,.78)', fontSize: '0.77rem', fontStyle: 'italic', lineHeight: 1.6 }}>
+              Cùng nhau vươn tới tương lai!
+            </Typography>
+          </Box>
+        </Box>
+      )}
+
+      <AppBar position="fixed" elevation={0} sx={{
+        backgroundColor: t.isDark ? 'rgba(25,37,58,.92)' : 'rgba(255,255,255,.92)',
+        color: t.ink, zIndex: 1200, backdropFilter: 'blur(14px)',
+        borderBottom: `1px solid ${t.border}`,
+        boxShadow: t.isDark ? '0 5px 20px rgba(0,0,0,.14)' : '0 5px 20px rgba(30,58,98,.055)',
+        ml: { md: `${SIDEBAR_WIDTH}px` }, width: { md: `calc(100% - ${SIDEBAR_WIDTH}px)` },
+      }}>
+        {/* Masthead */}
+        <Toolbar disableGutters sx={{
+          minHeight: `${MAST_HEIGHT}px !important`, height: MAST_HEIGHT, px: { xs: 2, md: 3 }, gap: 1.5,
+          borderBottom: 'none',
+        }}>
+          {isMobile && <Box onClick={() => navigate('/dashboard')} sx={{ display: 'flex', alignItems: 'center', gap: 1.25, cursor: 'pointer', minWidth: 0 }}>
+            <Monogram />
+            <Box sx={{ minWidth: 0 }}>
+              <Typography sx={{ fontWeight: 700, fontSize: '1.05rem', lineHeight: 1.15, color: t.ink, whiteSpace: 'nowrap' }}>
+                Quản lý Học tập
+              </Typography>
+            </Box>
+          </Box>}
+
           <Box sx={{ flex: 1 }} />
+
+          {!isMobile && (
+            <Autocomplete
+              size="small"
+              options={searchOptions}
+              value={searchValue}
+              onChange={(_, option) => {
+                if (option) navigate(option.path);
+                setSearchValue(null);
+              }}
+              getOptionLabel={(option) => option.label}
+              sx={{
+                width: 'min(44vw, 460px)', mr: 'auto',
+                '& .MuiOutlinedInput-root': { borderRadius: 99, backgroundColor: t.subtle },
+              }}
+              renderInput={(params) => (
+                <TextField {...params} placeholder="Tìm kiếm..." InputProps={{
+                  ...params.InputProps,
+                  startAdornment: <><SearchRounded sx={{ color: t.faint, mr: 1, fontSize: 20 }} />{params.InputProps.startAdornment}</>,
+                }} />
+              )}
+            />
+          )}
 
           <NotificationBell color={t.muted} />
 
@@ -188,11 +302,12 @@ export default function MainLayout() {
             </IconButton>
           </Tooltip>
 
-          <Divider orientation="vertical" flexItem sx={{ my: 1.5, mx: 0.5 }} />
+          {!isMobile && <Divider orientation="vertical" flexItem sx={{ my: 1.5, mx: 0.5 }} />}
 
           <Box onClick={goProfile} sx={{
             display: 'flex', alignItems: 'center', gap: 1, cursor: 'pointer',
-            px: 0.75, py: 0.5, borderRadius: 1, '&:hover': { backgroundColor: t.subtle },
+            px: 1, py: 0.65, borderRadius: 99, transition: 'background-color .18s ease',
+            '&:hover': { backgroundColor: t.subtle },
           }}>
             <Avatar src={avatarSrc} sx={{
               width: 30, height: 30, fontSize: 14,
@@ -222,110 +337,47 @@ export default function MainLayout() {
             </IconButton>
           )}
         </Toolbar>
-
-        {/* Navigation row */}
-        {!isMobile && (
-          <Box component="nav" sx={{
-            height: NAV_HEIGHT, display: 'flex', alignItems: 'stretch', gap: 0.5,
-            px: { md: 3 }, borderBottom: `1px solid ${t.border}`, backgroundColor: t.paper,
-          }}>
-            {navItems.map((item) => {
-              const isActive = isGroupActive(item);
-              const hasChildren = !!item.children;
-              const isMenuOpen = menuLabel === item.label && Boolean(menuAnchor);
-              return (
-                <Button
-                  key={item.label}
-                  onClick={(e) => (hasChildren ? handleOpenMenu(e, item) : navigate(item.path))}
-                  endIcon={hasChildren ? (
-                    <KeyboardArrowDownRounded sx={{ transform: isMenuOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.15s' }} />
-                  ) : undefined}
-                  sx={{
-                    color: isActive ? t.primary : t.muted,
-                    fontWeight: isActive ? 700 : 500,
-                    fontSize: '0.85rem',
-                    borderRadius: 0,
-                    px: 1.5, minWidth: 'auto',
-                    borderBottom: `2px solid ${isActive ? t.primary : 'transparent'}`,
-                    marginBottom: '-1px',
-                    '&:hover': { backgroundColor: 'transparent', color: t.ink, borderBottomColor: isActive ? t.primary : t.border },
-                    '& .MuiButton-endIcon': { ml: 0.25, '& .MuiSvgIcon-root': { fontSize: 18 } },
-                  }}
-                >
-                  {item.label}
-                </Button>
-              );
-            })}
-          </Box>
-        )}
       </AppBar>
-
-      {/* ═══ DESKTOP DROPDOWN ═══ */}
-      <Menu
-        anchorEl={menuAnchor}
-        open={Boolean(menuAnchor)}
-        onClose={handleCloseMenu}
-        transformOrigin={{ horizontal: 'left', vertical: 'top' }}
-        anchorOrigin={{ horizontal: 'left', vertical: 'bottom' }}
-        slotProps={{ paper: { sx: { mt: 0.25, minWidth: 210 } } }}
-      >
-        {menuItems.map((child) => {
-          const isChildActive = location.pathname === child.path;
-          return (
-            <MuiMenuItem
-              key={child.path}
-              onClick={() => handleMenuItemClick(child.path)}
-              sx={{
-                py: 1, px: 2, fontSize: '0.875rem',
-                fontWeight: isChildActive ? 700 : 500,
-                color: isChildActive ? t.primary : t.ink,
-                borderLeft: `2px solid ${isChildActive ? t.primary : 'transparent'}`,
-              }}
-            >
-              {child.label}
-            </MuiMenuItem>
-          );
-        })}
-      </Menu>
 
       {/* ═══ MOBILE DRAWER ═══ */}
       <Drawer
         anchor="right"
         open={mobileOpen}
         onClose={() => setMobileOpen(false)}
-        sx={{ '& .MuiDrawer-paper': { width: 280, backgroundColor: t.paper, borderLeft: `1px solid ${t.border}` } }}
+        sx={{ '& .MuiDrawer-paper': { width: 292, background: 'linear-gradient(180deg, #1d3e72 0%, #172e55 52%, #142849 100%)', color: '#fff', borderLeft: '1px solid rgba(255,255,255,.16)' } }}
       >
         <Box sx={{ px: 2, py: 1.5, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <Box>
-            <Typography sx={{ fontFamily: FONT_SERIF, fontWeight: 600, color: t.ink }}>{displayName}</Typography>
-            <Typography variant="caption" sx={{ color: t.faint }}>{roleLabel}</Typography>
+            <Typography sx={{ fontWeight: 700, color: '#fff' }}>{displayName}</Typography>
+            <Typography variant="caption" sx={{ color: 'rgba(255,255,255,.68)' }}>{roleLabel}</Typography>
           </Box>
-          <IconButton onClick={() => setMobileOpen(false)} sx={{ color: t.muted }} aria-label="Đóng menu">
+          <IconButton onClick={() => setMobileOpen(false)} sx={{ color: 'rgba(255,255,255,.82)' }} aria-label="Đóng menu">
             <CloseRounded />
           </IconButton>
         </Box>
-        <Divider />
-        <List sx={{ py: 1 }}>
+        <Divider sx={{ borderColor: 'rgba(255,255,255,.16)' }} />
+        <List sx={{ py: 1, flex: 1, overflowY: 'auto' }}>
           {navItems.map((item) => {
             const hasChildren = !!item.children;
             const isActive = isGroupActive(item);
-            const isExpanded = mobileExpanded === item.label;
+            const isExpanded = currentExpanded === undefined ? isActive : currentExpanded === item.label;
             const rowSx = (active) => ({
               py: 1, px: 2.5,
-              borderLeft: `3px solid ${active ? t.primary : 'transparent'}`,
-              '&:hover': { backgroundColor: t.subtle },
+              borderLeft: `3px solid ${active ? '#8bb8ff' : 'transparent'}`,
+              color: active ? '#fff' : 'rgba(255,255,255,.82)',
+              '&:hover': { backgroundColor: 'rgba(255,255,255,.1)' },
             });
             const textProps = (active, small) => ({
               fontSize: small ? '0.85rem' : '0.9rem',
               fontWeight: active ? 700 : 500,
-              color: active ? t.primary : t.ink,
+              color: active ? '#fff' : 'rgba(255,255,255,.82)',
             });
 
             if (hasChildren) {
               return (
                 <Box key={item.label}>
                   <ListItem disablePadding>
-                    <ListItemButton onClick={() => setMobileExpanded(isExpanded ? '' : item.label)} sx={rowSx(isActive)}>
+                    <ListItemButton onClick={() => toggleNavGroup(item.label, isExpanded)} sx={rowSx(isActive)}>
                       <ListItemText primary={item.label} primaryTypographyProps={textProps(isActive)} />
                       {isExpanded ? <ExpandLessRounded sx={{ color: t.faint, fontSize: 20 }} /> : <ExpandMoreRounded sx={{ color: t.faint, fontSize: 20 }} />}
                     </ListItemButton>
@@ -357,7 +409,7 @@ export default function MainLayout() {
             );
           })}
         </List>
-        <Divider />
+        <Divider sx={{ borderColor: 'rgba(255,255,255,.16)' }} />
         <ListItemButton onClick={handleLogout} sx={{ py: 1.25, px: 2.5, gap: 1.5, color: t.error }}>
           <LogoutOutlined fontSize="small" />
           <ListItemText primary="Đăng xuất" primaryTypographyProps={{ fontSize: '0.9rem', fontWeight: 600 }} />
@@ -365,9 +417,11 @@ export default function MainLayout() {
       </Drawer>
 
       {/* ═══ MAIN CONTENT ═══ */}
-      <Box ref={scrollRef} id="main-scroll-container" sx={{ pt: `${headerHeight}px`, minHeight: '100vh' }}>
+      <Box ref={scrollRef} id="main-scroll-container" sx={{
+        pt: `${headerHeight}px`, minHeight: '100vh', ml: { md: `${SIDEBAR_WIDTH}px` },
+      }}>
         <Box id="main-content" component="main" key={location.pathname} className="page-enter"
-          sx={{ px: { xs: 2, md: 4 }, py: { xs: 2.5, md: 4 }, maxWidth: 1360, mx: 'auto' }}>
+          sx={{ px: { xs: 2, md: 3 }, py: { xs: 2.5, md: 3 }, width: '100%', maxWidth: 1680, mx: 'auto' }}>
           <Outlet />
         </Box>
       </Box>

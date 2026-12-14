@@ -1,7 +1,7 @@
 import { useNavigate, useParams } from 'react-router-dom';
 import { Box, Button } from '@mui/material';
 import { ArrowBackRounded } from '@mui/icons-material';
-import { useAuth } from '../../context/AuthContext';
+import { useAuth } from '../../context/useAuth';
 import StudentRecord from './StudentRecord';
 
 /** Trang hồ sơ HS cho Admin (/admin/students/:studentId/profile) và GV (/teacher/students/:studentId/profile). */

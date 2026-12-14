@@ -12,7 +12,7 @@ import {
 } from '@mui/icons-material';
 import { roomService, errMsg } from '../../services/featureServices';
 import { ROOM_TYPES, fmtDateTime } from '../../components/featureUtils';
-import { useConfirm } from '../../context/ConfirmContext';
+import { useConfirm } from '../../context/useConfirm';
 import { useTokens } from '../../theme/tokens';
 import { PageHeader, Tag } from '../../components/ui';
 

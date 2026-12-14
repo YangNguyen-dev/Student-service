@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { adminService } from '../../services/adminService';
-import { useConfirm } from '../../context/ConfirmContext';
+import { useConfirm } from '../../context/useConfirm';
 import {
   Box, Typography, Card, Table, TableBody, TableCell, TableContainer,
   TableHead, TableRow, Button, CircularProgress, Alert,

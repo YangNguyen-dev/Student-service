@@ -19,9 +19,9 @@ export const ROLE_LABELS = {
 
 // === Màu chủ đạo cho từng vai trò ===
 export const ROLE_COLORS = {
-  [ROLES.ADMIN]: '#8C1D2F',
-  [ROLES.TEACHER]: '#2F6B4F',
-  [ROLES.STUDENT]: '#14284B',
+  [ROLES.ADMIN]: '#8055C8',
+  [ROLES.TEACHER]: '#198F67',
+  [ROLES.STUDENT]: '#285DA8',
 };
 
 // === Các cột điểm ===
@@ -43,10 +43,10 @@ export const GRADE_LABELS = {
 
 // === Xếp loại học lực ===
 export const CLASSIFICATIONS = {
-  EXCELLENT: { label: 'Giỏi', min: 8.0, color: '#2F6B4F' },
-  GOOD: { label: 'Khá', min: 6.5, color: '#14284B' },
-  AVERAGE: { label: 'Trung bình', min: 5.0, color: '#8A5A00' },
-  WEAK: { label: 'Yếu', min: 0, color: '#8C1D2F' },
+  EXCELLENT: { label: 'Giỏi', min: 8.0, color: '#198F67' },
+  GOOD: { label: 'Khá', min: 6.5, color: '#285DA8' },
+  AVERAGE: { label: 'Trung bình', min: 5.0, color: '#AF710C' },
+  WEAK: { label: 'Yếu', min: 0, color: '#C84A4A' },
 };
 
 /**

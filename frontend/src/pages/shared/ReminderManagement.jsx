@@ -7,8 +7,8 @@ import { AddRounded } from '@mui/icons-material';
 import { EmptyState, PageHeader, Section, Tag } from '../../components/ui';
 import { fmtDateTime, fromLocalInput, toLocalInput, useToast } from '../../components/featureUtils';
 import { announcementService, errMsg } from '../../services/featureServices';
-import { useConfirm } from '../../context/ConfirmContext';
-import { useAuth } from '../../context/AuthContext';
+import { useConfirm } from '../../context/useConfirm';
+import { useAuth } from '../../context/useAuth';
 import { useTokens } from '../../theme/tokens';
 import AudiencePicker from './AudiencePicker';
 

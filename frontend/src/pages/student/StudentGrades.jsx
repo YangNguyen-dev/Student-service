@@ -4,7 +4,7 @@ import {
   Box, Typography, Card, Table, TableBody, TableCell, TableContainer,
   TableHead, TableRow, CircularProgress, Alert, Tooltip, TextField, MenuItem,
 } from '@mui/material';
-import { useTokens, gradeColor, FONT_SERIF } from '../../theme/tokens';
+import { useTokens, gradeColor, FONT_SANS } from '../../theme/tokens';
 import { classifyGrade, CLASSIFICATIONS } from '../../constants';
 import { PageHeader, EmptyState, Tag } from '../../components/ui';
 
@@ -149,7 +149,7 @@ export default function StudentGrades() {
                     <TableCell align="center" className="tabular" sx={{ backgroundColor: t.subtle }}>
                       {avg != null ? (
                         <Tooltip title={`${avg.toFixed(2)} điểm`} arrow>
-                          <Box component="span" sx={{ color: gradeColor(avg, t), fontWeight: 700, fontFamily: FONT_SERIF, fontSize: '0.95rem' }}>
+                          <Box component="span" sx={{ color: gradeColor(avg, t), fontWeight: 700, fontFamily: FONT_SANS, fontSize: '0.95rem' }}>
                             {avg.toFixed(1)}
                           </Box>
                         </Tooltip>
@@ -193,7 +193,7 @@ export default function StudentGrades() {
               <Box sx={{ textAlign: 'right' }}>
                 <Typography variant="caption" sx={{ color: t.muted, display: 'block' }}>Điểm trung bình học kỳ</Typography>
                 <Typography className="tabular" sx={{
-                  fontFamily: FONT_SERIF, fontWeight: 600, fontSize: '2rem', lineHeight: 1.15,
+                  fontFamily: FONT_SANS, fontWeight: 700, fontSize: '2rem', lineHeight: 1.15,
                   color: gradeColor(totalAvg, t),
                 }}>
                   {totalAvg.toFixed(2)}
@@ -202,7 +202,7 @@ export default function StudentGrades() {
               <Box sx={{ borderLeft: `1px solid ${t.border}`, pl: 3, textAlign: 'right' }}>
                 <Typography variant="caption" sx={{ color: t.muted, display: 'block' }}>Xếp loại học lực</Typography>
                 <Typography sx={{
-                  fontFamily: FONT_SERIF, fontWeight: 600, fontSize: '1.6rem', lineHeight: 1.3,
+                  fontFamily: FONT_SANS, fontWeight: 700, fontSize: '1.6rem', lineHeight: 1.3,
                   color: t[CLASSIFICATION_TONE[totalClass]] || t.ink,
                 }}>
                   {totalClass}

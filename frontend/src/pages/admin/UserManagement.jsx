@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import useDebounce from '../../hooks/useDebounce';
 import { adminService } from '../../services/adminService';
-import { useConfirm } from '../../context/ConfirmContext';
+import { useConfirm } from '../../context/useConfirm';
 import {
   Box, Typography, Card, Table, TableBody, TableCell, TableContainer,
   TableHead, TableRow, IconButton, CircularProgress, Alert,

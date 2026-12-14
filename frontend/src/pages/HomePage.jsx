@@ -1,11 +1,11 @@
 import { useNavigate } from 'react-router-dom';
-import { useThemeMode } from '../context/ThemeContext';
+import { useThemeMode } from '../context/useThemeMode';
 import {
   Box, Typography, Button, Container, IconButton, Tooltip, Divider,
   Table, TableHead, TableBody, TableRow, TableCell,
 } from '@mui/material';
 import { LightModeOutlined, DarkModeOutlined } from '@mui/icons-material';
-import { useTokens, FONT_SERIF, TOKENS, CHART_COLORS } from '../theme/tokens';
+import { useTokens, FONT_SANS, TOKENS, CHART_COLORS } from '../theme/tokens';
 import { CLASSIFICATIONS } from '../constants';
 import { Monogram } from '../components/ui';
 
@@ -82,7 +82,7 @@ export default function HomePage() {
           <Box onClick={() => navigate('/')} sx={{ display: 'flex', alignItems: 'center', gap: 1.25, cursor: 'pointer', minWidth: 0 }}>
             <Monogram />
             <Box sx={{ minWidth: 0 }}>
-              <Typography sx={{ fontFamily: FONT_SERIF, fontWeight: 600, fontSize: '1.1rem', lineHeight: 1.15, color: t.ink, whiteSpace: 'nowrap' }}>
+              <Typography sx={{ fontFamily: FONT_SANS, fontWeight: 700, fontSize: '1.1rem', lineHeight: 1.15, color: t.ink, whiteSpace: 'nowrap' }}>
                 Quản lý Học tập
               </Typography>
               <Typography sx={{ display: { xs: 'none', sm: 'block' }, fontSize: '0.7rem', color: t.faint, lineHeight: 1.2 }}>
@@ -180,7 +180,7 @@ export default function HomePage() {
                     display: 'flex', gap: 2.5, py: 2, borderBottom: `1px solid ${t.border}`,
                   }}>
                     <Typography className="tabular" sx={{
-                      fontFamily: FONT_SERIF, fontWeight: 600, fontSize: '1.35rem', lineHeight: 1.2,
+                      fontFamily: FONT_SANS, fontWeight: 700, fontSize: '1.35rem', lineHeight: 1.2,
                       color: t.accent, width: 28, flexShrink: 0,
                     }}>
                       {i + 1}.
@@ -233,7 +233,7 @@ export default function HomePage() {
           }}>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25 }}>
               <Monogram size={26} />
-              <Typography sx={{ fontFamily: FONT_SERIF, fontWeight: 600, color: t.ink }}>Quản lý Học tập</Typography>
+              <Typography sx={{ fontFamily: FONT_SANS, fontWeight: 700, color: t.ink }}>Quản lý Học tập</Typography>
             </Box>
             <Typography variant="body2" sx={{ color: t.muted }}>
               Liên hệ: duonghoangfc6@gmail.com · 0392 313 869 · TP. Đà Nẵng

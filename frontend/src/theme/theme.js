@@ -1,19 +1,14 @@
 import { createTheme } from '@mui/material/styles';
-import { TOKENS, FONT_SERIF, FONT_SANS } from './tokens';
+import { TOKENS, FONT_SANS } from './tokens';
 
-/**
- * Theme "tối giản học thuật":
- * - Không gradient, không bóng đổ: phân tách bằng đường kẻ mảnh.
- * - Bo góc nhỏ (4px), tiêu đề dùng chữ có chân (serif), nội dung dùng Be Vietnam Pro.
- */
-const RADIUS = 4;
+const RADIUS = 12;
 
 function buildPalette(mode) {
   const t = TOKENS[mode];
   return {
     mode,
-    primary: { main: t.primary, dark: t.primaryHover, contrastText: mode === 'dark' ? '#12161C' : '#FFFFFF' },
-    secondary: { main: t.accent, contrastText: mode === 'dark' ? '#12161C' : '#FFFFFF' },
+    primary: { main: t.primary, dark: t.primaryHover, contrastText: mode === 'dark' ? '#111A2B' : '#FFFFFF' },
+    secondary: { main: t.accent, contrastText: mode === 'dark' ? '#111A2B' : '#FFFFFF' },
     error: { main: t.error },
     warning: { main: t.warning },
     success: { main: t.success },
@@ -22,7 +17,7 @@ function buildPalette(mode) {
     text: { primary: t.ink, secondary: t.muted, disabled: t.faint },
     divider: t.border,
     action: {
-      hover: mode === 'dark' ? 'rgba(255,255,255,0.04)' : 'rgba(20,40,75,0.04)',
+      hover: mode === 'dark' ? 'rgba(255,255,255,0.05)' : 'rgba(40,93,168,0.045)',
       selected: t.primarySoft,
     },
   };
@@ -51,7 +46,12 @@ function buildComponents(mode) {
           backgroundColor: t.paper,
           border: `1px solid ${t.border}`,
           borderRadius: RADIUS,
-          boxShadow: 'none',
+          boxShadow: mode === 'dark' ? '0 8px 24px rgba(0,0,0,.18)' : '0 8px 24px rgba(34,66,111,.065)',
+          transition: 'border-color .18s ease, box-shadow .18s ease, transform .18s ease',
+          '&:hover': {
+            borderColor: mode === 'dark' ? '#3A4D6B' : '#D2DEEF',
+            boxShadow: mode === 'dark' ? '0 10px 28px rgba(0,0,0,.24)' : '0 12px 30px rgba(34,66,111,.095)',
+          },
         },
       },
     },
@@ -63,21 +63,29 @@ function buildComponents(mode) {
       styleOverrides: {
         root: {
           borderRadius: RADIUS,
-          padding: '7px 16px',
+          padding: '8px 16px',
           fontSize: '0.875rem',
           fontWeight: 600,
           textTransform: 'none',
           boxShadow: 'none',
-          '&:hover': { boxShadow: 'none' },
+          transition: 'background-color .18s ease, color .18s ease, box-shadow .18s ease, transform .18s ease',
+          '&:hover': { boxShadow: 'none', transform: 'translateY(-1px)' },
         },
         sizeSmall: { padding: '4px 10px', fontSize: '0.8125rem' },
         sizeLarge: { padding: '10px 22px', fontSize: '0.95rem' },
         outlined: { borderColor: t.border, '&:hover': { borderColor: t.primary, backgroundColor: 'transparent' } },
         outlinedPrimary: { color: t.primary },
+        containedPrimary: {
+          boxShadow: mode === 'dark' ? '0 5px 14px rgba(0,0,0,.2)' : '0 5px 14px rgba(40,93,168,.2)',
+          '&:hover': { boxShadow: mode === 'dark' ? '0 7px 18px rgba(0,0,0,.26)' : '0 7px 18px rgba(40,93,168,.26)' },
+        },
       },
     },
     MuiIconButton: {
       styleOverrides: { root: { borderRadius: RADIUS } },
+    },
+    MuiListItemButton: {
+      styleOverrides: { root: { borderRadius: 8 } },
     },
     MuiOutlinedInput: {
       styleOverrides: {
@@ -85,7 +93,9 @@ function buildComponents(mode) {
           borderRadius: RADIUS,
           backgroundColor: t.paper,
           '& .MuiOutlinedInput-notchedOutline': { borderColor: t.border },
-          '&:hover .MuiOutlinedInput-notchedOutline': { borderColor: t.muted },
+          transition: 'box-shadow .18s ease, background-color .18s ease',
+          '&:hover .MuiOutlinedInput-notchedOutline': { borderColor: t.primary },
+          '&.Mui-focused': { boxShadow: mode === 'dark' ? '0 0 0 3px rgba(157,186,231,.12)' : '0 0 0 3px rgba(40,93,168,.1)' },
           '&.Mui-focused .MuiOutlinedInput-notchedOutline': { borderColor: t.primary, borderWidth: 1.5 },
         },
       },
@@ -95,7 +105,7 @@ function buildComponents(mode) {
     },
     MuiChip: {
       styleOverrides: {
-        root: { borderRadius: 3, fontWeight: 600, fontSize: '0.75rem', height: 24 },
+        root: { borderRadius: 8, fontWeight: 600, fontSize: '0.75rem', height: 26 },
         sizeSmall: { height: 22, fontSize: '0.7rem' },
         outlined: { borderColor: t.border },
       },
@@ -107,11 +117,11 @@ function buildComponents(mode) {
       styleOverrides: {
         root: { borderColor: t.border, padding: '10px 14px', fontSize: '0.875rem' },
         head: {
-          color: t.muted,
-          fontWeight: 600,
-          fontSize: '0.72rem',
-          letterSpacing: '0.06em',
-          textTransform: 'uppercase',
+          color: t.ink,
+          fontWeight: 700,
+          fontSize: '0.82rem',
+          letterSpacing: 0,
+          textTransform: 'none',
           backgroundColor: t.subtle,
           borderBottom: `1px solid ${t.border}`,
           whiteSpace: 'nowrap',
@@ -123,7 +133,7 @@ function buildComponents(mode) {
       styleOverrides: {
         root: {
           '&.MuiTableRow-hover:hover': {
-            backgroundColor: mode === 'dark' ? 'rgba(255,255,255,0.03)' : '#FAFAF8',
+            backgroundColor: mode === 'dark' ? 'rgba(255,255,255,0.035)' : '#F6F9FE',
           },
           '&:last-child td': { borderBottom: 0 },
         },
@@ -139,7 +149,7 @@ function buildComponents(mode) {
     },
     MuiDialogTitle: {
       styleOverrides: {
-        root: { fontFamily: FONT_SERIF, fontWeight: 600, fontSize: '1.2rem', borderBottom: `1px solid ${t.border}`, padding: '16px 24px' },
+        root: { fontFamily: FONT_SANS, fontWeight: 700, fontSize: '1.15rem', borderBottom: `1px solid ${t.border}`, padding: '18px 24px' },
       },
     },
     MuiDialogContent: {
@@ -150,7 +160,7 @@ function buildComponents(mode) {
     },
     MuiMenu: {
       styleOverrides: {
-        paper: { border: `1px solid ${t.border}`, boxShadow: '0 6px 20px rgba(16,24,40,0.10)', borderRadius: RADIUS },
+        paper: { border: `1px solid ${t.border}`, boxShadow: mode === 'dark' ? '0 12px 30px rgba(0,0,0,.28)' : '0 12px 30px rgba(25,43,74,.12)', borderRadius: RADIUS },
       },
     },
     MuiPopover: {
@@ -161,7 +171,7 @@ function buildComponents(mode) {
     },
     MuiTooltip: {
       styleOverrides: {
-        tooltip: { backgroundColor: mode === 'dark' ? '#2E3541' : t.ink, borderRadius: 3, fontSize: '0.75rem', fontWeight: 500 },
+        tooltip: { backgroundColor: mode === 'dark' ? '#2E405C' : t.ink, borderRadius: 8, fontSize: '0.75rem', fontWeight: 500 },
       },
     },
     MuiTabs: {
@@ -179,10 +189,22 @@ function buildComponents(mode) {
       styleOverrides: { root: { borderRadius: 2, backgroundColor: t.subtle } },
     },
     MuiAvatar: {
-      styleOverrides: { root: { fontFamily: FONT_SERIF, fontWeight: 600 } },
+      styleOverrides: { root: { fontFamily: FONT_SANS, fontWeight: 700 } },
     },
     MuiSnackbarContent: {
       styleOverrides: { root: { borderRadius: RADIUS } },
+    },
+    MuiAccordion: {
+      styleOverrides: {
+        root: {
+          border: `1px solid ${t.border}`,
+          borderRadius: `${RADIUS}px !important`,
+          boxShadow: 'none',
+          backgroundColor: t.paper,
+          '&::before': { display: 'none' },
+          '&:not(:last-child)': { marginBottom: 8 },
+        },
+      },
     },
   };
 }
@@ -195,12 +217,12 @@ export function getTheme(mode) {
     typography: {
       fontFamily: FONT_SANS,
       fontSize: 14,
-      h1: { fontFamily: FONT_SERIF, fontWeight: 600, letterSpacing: '-0.01em' },
-      h2: { fontFamily: FONT_SERIF, fontWeight: 600, letterSpacing: '-0.01em' },
-      h3: { fontFamily: FONT_SERIF, fontWeight: 600 },
-      h4: { fontFamily: FONT_SERIF, fontWeight: 600, fontSize: '1.75rem' },
-      h5: { fontFamily: FONT_SERIF, fontWeight: 600, fontSize: '1.35rem' },
-      h6: { fontFamily: FONT_SERIF, fontWeight: 600, fontSize: '1.1rem' },
+      h1: { fontFamily: FONT_SANS, fontWeight: 700, letterSpacing: '-0.025em' },
+      h2: { fontFamily: FONT_SANS, fontWeight: 700, letterSpacing: '-0.02em' },
+      h3: { fontFamily: FONT_SANS, fontWeight: 700, letterSpacing: '-0.015em' },
+      h4: { fontFamily: FONT_SANS, fontWeight: 700, fontSize: '1.75rem', letterSpacing: '-0.015em' },
+      h5: { fontFamily: FONT_SANS, fontWeight: 700, fontSize: '1.35rem' },
+      h6: { fontFamily: FONT_SANS, fontWeight: 700, fontSize: '1.1rem' },
       subtitle1: { fontWeight: 600 },
       subtitle2: { fontWeight: 600 },
       overline: { fontWeight: 600, letterSpacing: '0.1em', fontSize: '0.7rem', lineHeight: 1.6 },

@@ -1,12 +1,7 @@
-import { createContext, useContext, useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { ThemeProvider as MuiThemeProvider, CssBaseline } from '@mui/material';
 import { getTheme } from '../theme/theme';
-
-const ThemeContext = createContext();
-
-export function useThemeMode() {
-  return useContext(ThemeContext);
-}
+import { ThemeContext } from './themeContextValue';
 
 export function ThemeProvider({ children }) {
   const [mode, setMode] = useState(() => {

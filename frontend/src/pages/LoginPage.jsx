@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate, Link as RouterLink } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
-import { useThemeMode } from '../context/ThemeContext';
+import { useAuth } from '../context/useAuth';
+import { useThemeMode } from '../context/useThemeMode';
 import {
   Box, TextField, Button, Typography, Link, Alert,
   InputAdornment, IconButton, CircularProgress, Tooltip,
@@ -10,7 +10,7 @@ import {
   Visibility, VisibilityOff, PersonOutline, LockOutlined,
   LightModeOutlined, DarkModeOutlined, ArrowBackRounded,
 } from '@mui/icons-material';
-import { useTokens, FONT_SERIF, TOKENS, CHART_COLORS } from '../theme/tokens';
+import { useTokens, FONT_SANS, TOKENS, CHART_COLORS } from '../theme/tokens';
 import { Monogram } from '../components/ui';
 
 /** Cột trái (desktop): nền navy đặc, tên hệ thống, mô tả và một trích dẫn. */
@@ -26,7 +26,7 @@ function BrandPanel() {
     }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
         <Monogram size={40} inverse />
-        <Typography sx={{ fontFamily: FONT_SERIF, fontWeight: 600, fontSize: '1.25rem', color: ink }}>
+        <Typography sx={{ fontFamily: FONT_SANS, fontWeight: 700, fontSize: '1.25rem', color: ink }}>
           Quản lý Học tập
         </Typography>
       </Box>
@@ -42,7 +42,7 @@ function BrandPanel() {
       </Box>
 
       <Box component="blockquote" sx={{ m: 0, pl: 2.5, borderLeft: `2px solid ${TOKENS.dark.accent}`, maxWidth: 440 }}>
-        <Typography sx={{ fontFamily: FONT_SERIF, fontStyle: 'italic', fontSize: '1.1rem', color: ink, lineHeight: 1.5 }}>
+        <Typography sx={{ fontFamily: FONT_SANS, fontStyle: 'italic', fontSize: '1.1rem', color: ink, lineHeight: 1.5 }}>
           “Học, học nữa, học mãi.”
         </Typography>
         <Typography variant="body2" sx={{ color: soft, mt: 0.75 }}>— V. I. Lenin</Typography>
@@ -109,7 +109,7 @@ export default function LoginPage() {
             {/* Nhận diện trên mobile */}
             <Box sx={{ display: { xs: 'flex', md: 'none' }, alignItems: 'center', gap: 1.25, mb: 4 }}>
               <Monogram size={34} />
-              <Typography sx={{ fontFamily: FONT_SERIF, fontWeight: 600, fontSize: '1.1rem', color: t.ink }}>
+              <Typography sx={{ fontFamily: FONT_SANS, fontWeight: 700, fontSize: '1.1rem', color: t.ink }}>
                 Quản lý Học tập
               </Typography>
             </Box>

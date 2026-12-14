@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { studentService } from '../../services/studentService';
-import { useAuth } from '../../context/AuthContext';
+import { useAuth } from '../../context/useAuth';
 import api from '../../services/api';
 import {
   Box, Typography, Card, Tabs, Tab, CircularProgress, Alert, Avatar, Badge,

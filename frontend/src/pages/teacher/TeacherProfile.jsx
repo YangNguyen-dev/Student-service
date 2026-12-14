@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { teacherService } from '../../services/teacherService';
-import { useAuth } from '../../context/AuthContext';
+import { useAuth } from '../../context/useAuth';
 import api from '../../services/api';
 import {
   Box, Typography, CircularProgress, Alert, Avatar,

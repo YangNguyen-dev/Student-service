@@ -2,8 +2,7 @@ import { Box, Typography, Card } from '@mui/material';
 import { useTokens, TOKENS, CHART_COLORS } from '../theme/tokens';
 
 /**
- * Bộ component trình bày dùng chung — phong cách "tối giản học thuật".
- * Dùng thay cho các header gradient / stat card có icon tròn.
+ * Thành phần giao diện dùng chung cho các trang nội bộ.
  */
 
 /**
@@ -26,7 +25,7 @@ export function Monogram({ size = 30, inverse = false }) {
 }
 
 /**
- * Tiêu đề trang: dòng mục nhỏ (overline) + tiêu đề serif + mô tả, kẻ dòng phía dưới.
+ * Tiêu đề trang: dòng mục nhỏ + tiêu đề + mô tả.
  *   <PageHeader overline="Quản trị · Nhân sự" title="Người dùng" subtitle="..." actions={<Button/>} />
  */
 export function PageHeader({ overline, title, subtitle, actions, sx }) {
@@ -35,15 +34,18 @@ export function PageHeader({ overline, title, subtitle, actions, sx }) {
     <Box sx={{
       display: 'flex', alignItems: { xs: 'flex-start', sm: 'flex-end' }, justifyContent: 'space-between',
       flexDirection: { xs: 'column', sm: 'row' }, gap: 2,
-      pb: 2, mb: 3, borderBottom: `1px solid ${t.border}`, ...sx,
+      pb: 1.5, mb: 2.75, borderBottom: `1px solid ${t.border}`, ...sx,
     }}>
       <Box sx={{ minWidth: 0 }}>
         {overline && (
-          <Typography variant="overline" component="div" sx={{ color: t.accent, mb: 0.25 }}>
+          <Typography variant="overline" component="div" sx={{
+            display: 'inline-flex', alignItems: 'center', px: 1.1, py: 0.35, mb: 0.75,
+            color: t.primary, backgroundColor: t.primarySoft, borderRadius: 99,
+          }}>
             {overline}
           </Typography>
         )}
-        <Typography variant="h4" component="h1" sx={{ color: t.ink, lineHeight: 1.2 }}>
+        <Typography variant="h4" component="h1" sx={{ color: t.ink, lineHeight: 1.2, fontSize: { xs: '1.45rem', sm: '1.7rem' } }}>
           {title}
         </Typography>
         {subtitle && (
@@ -58,7 +60,7 @@ export function PageHeader({ overline, title, subtitle, actions, sx }) {
 }
 
 /**
- * Khối nội dung có tiêu đề: card viền mảnh, tiêu đề serif nhỏ, kẻ dòng.
+ * Khối nội dung có tiêu đề và mặt card thống nhất.
  * noPadding: dùng khi bên trong là bảng.
  */
 export function Section({ title, subtitle, actions, children, noPadding = false, sx }) {
@@ -69,9 +71,10 @@ export function Section({ title, subtitle, actions, children, noPadding = false,
         <Box sx={{
           display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2,
           px: 2.5, py: 1.75, borderBottom: `1px solid ${t.border}`,
+          background: `linear-gradient(100deg, ${t.subtle} 0%, ${t.paper} 70%)`,
         }}>
           <Box sx={{ minWidth: 0 }}>
-            {title && <Typography variant="h6" component="h2" sx={{ color: t.ink, fontSize: '1.05rem' }}>{title}</Typography>}
+            {title && <Typography variant="h6" component="h2" sx={{ color: t.ink, fontSize: '1.02rem' }}>{title}</Typography>}
             {subtitle && <Typography variant="caption" sx={{ color: t.muted }}>{subtitle}</Typography>}
           </Box>
           {actions && <Box sx={{ display: 'flex', gap: 1, flexShrink: 0 }}>{actions}</Box>}
@@ -83,20 +86,27 @@ export function Section({ title, subtitle, actions, children, noPadding = false,
 }
 
 /**
- * Số liệu: nhãn chữ hoa nhỏ, con số serif lớn, ghi chú bên dưới. Không icon tròn, không gradient.
+ * Số liệu: nhãn, con số nổi bật và ghi chú.
  * tone: 'ink' | 'primary' | 'accent' | 'success' | 'warning' | 'error'
  */
 export function Stat({ label, value, note, tone = 'ink', sx }) {
   const t = useTokens();
   const color = t[tone] || t.ink;
   return (
-    <Card sx={{ p: 2.25, height: '100%', ...sx }}>
-      <Typography variant="overline" component="div" sx={{ color: t.muted, lineHeight: 1.4 }}>
+    <Card sx={{
+      p: 2.25, height: '100%', position: 'relative', overflow: 'hidden',
+      background: `linear-gradient(130deg, ${t.paper} 45%, ${t.primarySoft} 150%)`,
+      '&::before': {
+        content: '""', position: 'absolute', top: 0, left: 0, width: 4, height: '100%',
+        backgroundColor: color, opacity: 0.75,
+      },
+      ...sx,
+    }}>
+      <Typography variant="subtitle2" component="div" sx={{ color: t.muted, lineHeight: 1.4, fontSize: '0.82rem' }}>
         {label}
       </Typography>
       <Typography className="tabular" sx={{
-        fontFamily: '"Source Serif 4", Georgia, serif', fontWeight: 600,
-        fontSize: '2rem', lineHeight: 1.15, color, mt: 0.5,
+        fontWeight: 700, fontSize: '2rem', lineHeight: 1.15, color, mt: 0.65,
       }}>
         {value}
       </Typography>
@@ -128,7 +138,7 @@ export function Tag({ children, tone = 'muted', sx }) {
     <Box component="span" sx={{
       display: 'inline-flex', alignItems: 'center', px: 0.9, py: 0.15,
       fontSize: '0.72rem', fontWeight: 600, lineHeight: 1.6, whiteSpace: 'nowrap',
-      color, backgroundColor: bg, border: `1px solid ${color}33`, borderRadius: '3px', ...sx,
+      color, backgroundColor: bg, border: `1px solid ${color}33`, borderRadius: 99, ...sx,
     }}>
       {children}
     </Box>

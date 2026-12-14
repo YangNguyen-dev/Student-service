@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import useDebounce from '../../hooks/useDebounce';
 import { adminService } from '../../services/adminService';
 import {
@@ -35,7 +35,7 @@ export default function ClassroomManagement() {
 
   useEffect(() => { setPage(0); }, [debouncedSearch]);
 
-  const fetchData = async () => {
+  const fetchData = useCallback(async (selectedYear = '') => {
     setLoading(true); setError('');
     try {
       const [tList, years] = await Promise.all([adminService.getAllTeachers(), adminService.getAllAcademicYears()]);
@@ -43,7 +43,7 @@ export default function ClassroomManagement() {
       setAcademicYears(years);
 
       // Nếu chưa chọn năm, auto-chọn năm đầu tiên
-      let yearId = selectedYearId;
+      let yearId = selectedYear;
       if (!yearId && years.length > 0) {
         yearId = years[0].id;
         setSelectedYearId(yearId);
@@ -54,8 +54,8 @@ export default function ClassroomManagement() {
       setClassrooms(c);
     } catch { setError('Không thể tải dữ liệu'); }
     finally { setLoading(false); }
-  };
-  useEffect(() => { fetchData(); }, []);
+  }, []);
+  useEffect(() => { fetchData(); }, [fetchData]);
 
   // Khi đổi năm học filter
   const handleYearChange = async (yearId) => {
@@ -82,7 +82,7 @@ export default function ClassroomManagement() {
       else await adminService.updateClassroom(formDialog.classroom.classId, payload);
       setFormDialog({ open: false, classroom: null, mode: 'create' });
       setFormData({ classroomName: '', maxStudents: '', academicYearId: '' });
-      fetchData();
+      fetchData(selectedYearId);
     } catch { setError('Lưu lớp thất bại'); }
     finally { setActionLoading(false); }
   };
@@ -90,7 +90,7 @@ export default function ClassroomManagement() {
   const handleDelete = async () => {
     if (!deleteDialog.classroom) return;
     setActionLoading(true);
-    try { await adminService.deleteClassroom(deleteDialog.classroom.classId); setDeleteDialog({ open: false, classroom: null }); fetchData(); }
+    try { await adminService.deleteClassroom(deleteDialog.classroom.classId); setDeleteDialog({ open: false, classroom: null }); fetchData(selectedYearId); }
     catch { setError('Xóa lớp thất bại'); }
     finally { setActionLoading(false); }
   };
@@ -98,7 +98,7 @@ export default function ClassroomManagement() {
   const handleSetHomeroom = async () => {
     if (!homeroomDialog.classroom || !selectedTeacherId) return;
     setActionLoading(true);
-    try { await adminService.setHomeroomTeacher(homeroomDialog.classroom.classId, selectedTeacherId); setHomeroomDialog({ open: false, classroom: null }); setSelectedTeacherId(''); fetchData(); }
+    try { await adminService.setHomeroomTeacher(homeroomDialog.classroom.classId, selectedTeacherId); setHomeroomDialog({ open: false, classroom: null }); setSelectedTeacherId(''); fetchData(selectedYearId); }
     catch { setError('Gán GVCN thất bại'); }
     finally { setActionLoading(false); }
   };
@@ -137,7 +137,7 @@ export default function ClassroomManagement() {
           </Select>
         </FormControl>
         <Tooltip title="Làm mới">
-          <IconButton onClick={fetchData} size="small" sx={{ color: t.muted }}><RefreshRounded fontSize="small" /></IconButton>
+          <IconButton onClick={() => fetchData(selectedYearId)} size="small" sx={{ color: t.muted }}><RefreshRounded fontSize="small" /></IconButton>
         </Tooltip>
         <Typography variant="body2" sx={{ color: t.faint, ml: 'auto' }}>
           {filtered.length} lớp

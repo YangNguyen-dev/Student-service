@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { adminService } from '../../services/adminService';
 import {
   Box, Typography, Card, Table, TableBody, TableCell, TableContainer,
@@ -38,19 +38,19 @@ export default function SemesterManagement() {
   const [saving, setSaving] = useState(false);
   const [expandedYear, setExpandedYear] = useState(null);
 
-  useEffect(() => {
-    loadData();
-  }, []);
-
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     try {
       const data = await adminService.getAllAcademicYears();
       setAcademicYears(data);
       // Auto-expand first year
-      if (data.length > 0 && expandedYear === null) setExpandedYear(data[0].id);
+      if (data.length > 0) setExpandedYear((current) => current === null ? data[0].id : current);
     } catch { setError('Không thể tải dữ liệu'); }
     finally { setLoading(false); }
-  };
+  }, []);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
 
   // === Year CRUD ===
   const openAddYear = () => {

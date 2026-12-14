@@ -1,10 +1,9 @@
-import { createContext, useContext, useState, useCallback } from 'react';
+import { useState, useCallback } from 'react';
 import {
   Dialog, DialogTitle, DialogContent, DialogActions, DialogContentText,
   Button, CircularProgress,
 } from '@mui/material';
-
-const ConfirmContext = createContext(null);
+import { ConfirmContext } from './confirmContextValue';
 
 /**
  * Hộp thoại xác nhận dùng chung cho toàn ứng dụng.
@@ -78,10 +77,4 @@ export function ConfirmProvider({ children }) {
       </Dialog>
     </ConfirmContext.Provider>
   );
-}
-
-export function useConfirm() {
-  const ctx = useContext(ConfirmContext);
-  if (!ctx) throw new Error('useConfirm phải được dùng bên trong ConfirmProvider');
-  return ctx;
 }

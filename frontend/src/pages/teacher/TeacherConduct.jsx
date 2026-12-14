@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { teacherService } from '../../services/teacherService';
 import {
   Box, Typography, Card, CircularProgress, Alert, Button, TextField, MenuItem,
@@ -64,15 +64,15 @@ export default function TeacherConduct() {
     })();
   }, []);
 
-  const fetchConducts = async (sid = semesterId) => {
+  const fetchConducts = useCallback(async (sid = semesterId) => {
     if (!sid) return;
     try {
       const data = await teacherService.listHomeroomConduct(sid);
       setConducts(data);
     } catch { /* ignore */ }
-  };
+  }, [semesterId]);
 
-  useEffect(() => { fetchConducts(); }, [semesterId]);
+  useEffect(() => { fetchConducts(); }, [fetchConducts]);
 
   const findConduct = (studentId) =>
     conducts.find((c) => c.studentId === studentId);

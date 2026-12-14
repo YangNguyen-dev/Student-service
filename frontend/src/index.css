@@ -1,8 +1,6 @@
-@import url('https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,500;8..60,600;8..60,700&display=swap&subset=vietnamese');
+@import url('https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap&subset=vietnamese');
 
-/* =====================================================
-   Phong cách "tối giản học thuật" — xem src/theme/tokens.js
-   ===================================================== */
+/* Global styling for the school portal. */
 
 *,
 *::before,
@@ -20,15 +18,17 @@ html {
 
 body {
   font-family: 'Be Vietnam Pro', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-  background-color: #F6F6F3;
-  color: #1B2430;
+  background-color: #F3F6FC;
+  background-image: radial-gradient(ellipse at 86% 0%, rgba(73, 132, 215, .09), transparent 34rem);
+  color: #192B4A;
   min-height: 100vh;
   overflow-x: hidden;
 }
 
 body[data-theme='dark'] {
-  background-color: #12161C;
-  color: #E6E8EB;
+  background-color: #111A2B;
+  background-image: radial-gradient(ellipse at 86% 0%, rgba(73, 132, 215, .1), transparent 34rem);
+  color: #E9F0FB;
 }
 
 #root {
@@ -50,16 +50,16 @@ body.theme-transitioning *::after {
 /* Scrollbar mảnh, trung tính */
 ::-webkit-scrollbar { width: 8px; height: 8px; }
 ::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: #C9CED6; border-radius: 4px; border: 2px solid transparent; background-clip: content-box; }
-::-webkit-scrollbar-thumb:hover { background: #A9B0BA; border: 2px solid transparent; background-clip: content-box; }
-body[data-theme='dark'] ::-webkit-scrollbar-thumb { background: #3A424F; border: 2px solid transparent; background-clip: content-box; }
+::-webkit-scrollbar-thumb { background: #C4D0E0; border-radius: 6px; border: 2px solid transparent; background-clip: content-box; }
+::-webkit-scrollbar-thumb:hover { background: #9EADC2; border: 2px solid transparent; background-clip: content-box; }
+body[data-theme='dark'] ::-webkit-scrollbar-thumb { background: #445572; border: 2px solid transparent; background-clip: content-box; }
 
 ::selection {
-  background: rgba(20, 40, 75, 0.18);
+  background: rgba(40, 93, 168, 0.18);
 }
 
 *:focus-visible {
-  outline: 2px solid #14284B;
+  outline: 2px solid #285DA8;
   outline-offset: 2px;
 }
 
@@ -67,14 +67,13 @@ body[data-theme='dark'] *:focus-visible {
   outline-color: #9DB4DA;
 }
 
-/* Hiệu ứng duy nhất được dùng: xuất hiện nhẹ khi vào trang */
-@keyframes fade-in {
-  from { opacity: 0; }
-  to { opacity: 1; }
+.page-enter {
+  animation: page-enter .24s cubic-bezier(.2,.7,.25,1);
 }
 
-.page-enter {
-  animation: fade-in 0.18s ease-out;
+@keyframes page-enter {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -82,6 +81,8 @@ body[data-theme='dark'] *:focus-visible {
     animation: none !important;
     transition: none !important;
   }
+
+  html { scroll-behavior: auto !important; }
 }
 
 @media print {

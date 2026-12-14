@@ -8,8 +8,8 @@ import { EmptyState, PageHeader, Section, Stat, Tag } from '../../components/ui'
 import { AuditTable, FileField, ReasonDialog, StatusTag } from '../../components/feature';
 import { ANN_STATUS, ANN_TYPES, PRIORITY, fmtDateTime, fromLocalInput, toLocalInput, useToast } from '../../components/featureUtils';
 import { announcementService, openFile, errMsg } from '../../services/featureServices';
-import { useConfirm } from '../../context/ConfirmContext';
-import { useAuth } from '../../context/AuthContext';
+import { useConfirm } from '../../context/useConfirm';
+import { useAuth } from '../../context/useAuth';
 import { useTokens } from '../../theme/tokens';
 import AudiencePicker from './AudiencePicker';
 
