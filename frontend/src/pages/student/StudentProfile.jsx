@@ -13,6 +13,7 @@ import { EditRounded, SaveRounded, CameraAltRounded, LockRounded, VisibilityRoun
 import { useTokens } from '../../theme/tokens';
 import { PageHeader } from '../../components/ui';
 import StudentRecord from '../shared/StudentRecord';
+import PageIcon from '@mui/icons-material/AccountCircleOutlined';
 
 /** Một dòng nhãn – giá trị kẻ dòng, như phiếu hồ sơ giấy. */
 function FieldRow({ label, children, t }) {
@@ -145,7 +146,7 @@ function AccountInfo() {
 
   return (
     <Box sx={{ maxWidth: 880 }}>
-      <PageHeader
+      <PageHeader icon={<PageIcon />}
         overline="Học sinh · Hồ sơ cá nhân"
         title="Thông tin cá nhân"
         subtitle={subtitleParts.join(' · ')}

@@ -9,6 +9,7 @@ import { BOOKING_STATUS, fmtDate, fmtDateTime, periodRange, useToast } from '../
 import { roomService, errMsg } from '../../services/featureServices';
 import { useConfirm } from '../../context/useConfirm';
 import { useTokens } from '../../theme/tokens';
+import PageIcon from '@mui/icons-material/FactCheckOutlined';
 
 const CHANGE_STATUS = {
   PENDING: { label: 'Chờ duyệt', tone: 'warning' },
@@ -22,7 +23,7 @@ export default function RoomRequests() {
   const [tab, setTab] = useState(0);
   return (
     <Box>
-      <PageHeader overline="Quản trị · Phòng học" title="Duyệt yêu cầu phòng"
+      <PageHeader icon={<PageIcon />} overline="Quản trị · Phòng học" title="Duyệt yêu cầu phòng"
         subtitle="Khi duyệt, hệ thống khóa phòng và kiểm tra lại thời khóa biểu cùng các lượt mượn đã duyệt để tránh trùng phòng." />
       <Tabs value={tab} onChange={(_, v) => setTab(v)} sx={{ mb: 2 }}>
         <Tab label="Mượn phòng" />

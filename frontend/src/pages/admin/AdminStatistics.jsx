@@ -10,6 +10,7 @@ import {
 } from 'recharts';
 import { useTokens } from '../../theme/tokens';
 import { PageHeader, Section, Stat, EmptyState } from '../../components/ui';
+import PageIcon from '@mui/icons-material/InsightsOutlined';
 
 export default function AdminStatistics() {
   const t = useTokens();
@@ -88,7 +89,7 @@ export default function AdminStatistics() {
 
   return (
     <Box>
-      <PageHeader
+      <PageHeader icon={<PageIcon />}
         overline="Quản trị · Thống kê"
         title="Thống kê tổng quan"
         subtitle="Tổng hợp số liệu tài khoản, học sinh, giáo viên, lớp học và môn học trong hệ thống."

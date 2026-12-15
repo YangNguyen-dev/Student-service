@@ -10,6 +10,7 @@ import {
 } from '@mui/icons-material';
 import { useTokens, gradeColor } from '../../theme/tokens';
 import { PageHeader, EmptyState } from '../../components/ui';
+import PageIcon from '@mui/icons-material/ClassOutlined';
 
 export default function TeacherClassrooms() {
   const t = useTokens();
@@ -106,10 +107,10 @@ export default function TeacherClassrooms() {
   return (
     <Box>
       {view === 'list' && (
-        <PageHeader overline="Giáo viên · Lớp học" title="Lớp học của tôi" subtitle={`${classrooms.length} lớp`} />
+        <PageHeader icon={<PageIcon />} overline="Giáo viên · Lớp học" title="Lớp học của tôi" subtitle={`${classrooms.length} lớp`} />
       )}
       {view === 'students' && (
-        <PageHeader
+        <PageHeader icon={<PageIcon />}
           overline="Giáo viên · Lớp học"
           title={`Học sinh lớp ${selectedClass?.classroomName || ''}`}
           subtitle={`Sĩ số: ${students.length} học sinh`}
@@ -120,7 +121,7 @@ export default function TeacherClassrooms() {
         />
       )}
       {view === 'grades' && (
-        <PageHeader
+        <PageHeader icon={<PageIcon />}
           overline="Giáo viên · Sổ điểm"
           title={`Điểm lớp ${selectedClass?.classroomName || ''}`}
           actions={backButton}

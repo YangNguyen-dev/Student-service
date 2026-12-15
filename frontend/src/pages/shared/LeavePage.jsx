@@ -8,6 +8,7 @@ import { leaveService, errMsg } from '../../services/featureServices';
 import { useConfirm } from '../../context/useConfirm';
 import { useAuth } from '../../context/useAuth';
 import { LeaveDetailDialog, LeaveFormDialog, LeaveTable } from './LeaveComponents';
+import PageIcon from '@mui/icons-material/EventNoteOutlined';
 
 /**
  * Đơn nghỉ phép cho HS và GV: gửi/sửa/rút đơn của mình.
@@ -20,7 +21,7 @@ export default function LeavePage() {
   const tab = isTeacher && params.get('tab') === 'review' ? 1 : 0;
   return (
     <Box>
-      <PageHeader overline={isTeacher ? 'Giáo viên · Đơn nghỉ' : 'Học sinh · Đơn nghỉ'} title="Đơn nghỉ phép"
+      <PageHeader icon={<PageIcon />} overline={isTeacher ? 'Giáo viên · Đơn nghỉ' : 'Học sinh · Đơn nghỉ'} title="Đơn nghỉ phép"
         subtitle={isTeacher
           ? 'Đơn của giáo viên do Admin duyệt. Đơn của học sinh lớp chủ nhiệm do bạn duyệt.'
           : 'Đơn của học sinh do giáo viên chủ nhiệm duyệt. Chỉ sửa hoặc rút được đơn đang chờ duyệt / cần bổ sung.'} />

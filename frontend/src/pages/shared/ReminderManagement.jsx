@@ -11,6 +11,7 @@ import { useConfirm } from '../../context/useConfirm';
 import { useAuth } from '../../context/useAuth';
 import { useTokens } from '../../theme/tokens';
 import AudiencePicker from './AudiencePicker';
+import PageIcon from '@mui/icons-material/AlarmOutlined';
 
 const REMINDER_CATEGORIES = {
   EXAM: 'Lịch thi / kiểm tra', PARENT_MEETING: 'Họp phụ huynh', DEADLINE: 'Hạn nộp', ACTIVITY: 'Hoạt động',
@@ -62,7 +63,7 @@ export default function ReminderManagement() {
 
   return (
     <Box>
-      <PageHeader overline={isAdmin ? 'Quản trị · Nhắc việc' : 'Giáo viên · Nhắc việc'} title="Nhắc việc"
+      <PageHeader icon={<PageIcon />} overline={isAdmin ? 'Quản trị · Nhắc việc' : 'Giáo viên · Nhắc việc'} title="Nhắc việc"
         subtitle="Tạo sự kiện (thi, họp phụ huynh, hạn nộp…) và chọn mốc nhắc. Hệ thống tự gửi thông báo đúng mốc, không gửi trùng; đổi giờ hoặc hủy sự kiện sẽ cập nhật lịch nhắc."
         actions={<Button variant="contained" startIcon={<AddRounded />} onClick={() => setForm({ ...EMPTY, audienceScope: isAdmin ? 'ALL' : 'CLASS' })}>Tạo sự kiện</Button>} />
       <Section title="Sự kiện nhắc việc" noPadding>

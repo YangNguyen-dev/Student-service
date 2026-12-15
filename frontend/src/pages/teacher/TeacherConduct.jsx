@@ -8,6 +8,7 @@ import {
 import { EditRounded, RefreshRounded } from '@mui/icons-material';
 import { useTokens } from '../../theme/tokens';
 import { PageHeader, Tag } from '../../components/ui';
+import PageIcon from '@mui/icons-material/VerifiedOutlined';
 
 const RATING_OPTIONS = [
   { value: 'TOT', label: 'Tốt', tone: 'success' },
@@ -110,7 +111,7 @@ export default function TeacherConduct() {
 
   return (
     <Box>
-      <PageHeader
+      <PageHeader icon={<PageIcon />}
         overline="Giáo viên · Hạnh kiểm"
         title="Hạnh kiểm lớp chủ nhiệm"
         subtitle={`GVCN chấm hạnh kiểm cho học sinh theo từng học kỳ${currentSem ? ` · ${currentSem.name} — ${currentSem.academicYearName}` : ''}`}

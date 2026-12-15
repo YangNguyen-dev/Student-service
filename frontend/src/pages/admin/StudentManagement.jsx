@@ -14,6 +14,7 @@ import {
 } from '@mui/icons-material';
 import { useTokens } from '../../theme/tokens';
 import { PageHeader, EmptyState, Tag } from '../../components/ui';
+import PageIcon from '@mui/icons-material/SchoolOutlined';
 
 const formatDate = (d) => {
   if (!d) return '—';
@@ -119,7 +120,7 @@ export default function StudentManagement() {
 
   return (
     <Box>
-      <PageHeader
+      <PageHeader icon={<PageIcon />}
         overline="Quản trị · Nhân sự"
         title="Học sinh"
         subtitle={`${filtered.length} học sinh${selectedYear ? ' (đã lọc theo năm học)' : ''} — tra cứu hồ sơ và phân lớp.`}

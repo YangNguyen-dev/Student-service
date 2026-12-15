@@ -7,6 +7,7 @@ import {
 } from '@mui/material';
 import { useTokens } from '../../theme/tokens';
 import { PageHeader } from '../../components/ui';
+import PageIcon from '@mui/icons-material/CalendarMonthOutlined';
 
 const DAYS = [
   { value: 'MONDAY', label: 'Thứ 2' },
@@ -99,7 +100,7 @@ export default function StudentSchedule() {
 
   return (
     <Box>
-      <PageHeader
+      <PageHeader icon={<PageIcon />}
         overline="Học sinh · Thời khóa biểu"
         title="Thời khóa biểu"
         subtitle={subtitleParts.length ? subtitleParts.join(' · ') : 'Lịch học hàng tuần'}

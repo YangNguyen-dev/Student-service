@@ -8,6 +8,8 @@ export const SCHOOL_INFO = {
   name: 'THPT Nguyễn Văn A',
   motto: 'Tri thức - Ước mơ - Tương lai',
   slogan: ['Cùng nhau', 'vươn tới tương lai!'],
+  /** Ảnh trường (banner, đầu thẻ): thay bằng ảnh thật tại public/images/school-banner.jpg */
+  photo: '/images/school-banner.jpg',
   quote: ['“Tri thức hôm nay,', 'thành công ngày mai”'],
 };
 

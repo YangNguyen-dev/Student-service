@@ -3,8 +3,8 @@ import { ArrowForwardRounded, ChevronRightRounded } from '@mui/icons-material';
 import { useTokens, FONT_SCRIPT } from '../../theme/tokens';
 import { SCHOOL_INFO } from '../../constants';
 
-/** Ảnh trường trên banner; thay bằng ảnh thật của trường tại public/images/school-banner.jpg. */
-export const SCHOOL_PHOTO = '/images/school-banner.jpg';
+/** Ảnh trường trên banner (cấu hình tại SCHOOL_INFO.photo). */
+const SCHOOL_PHOTO = SCHOOL_INFO.photo;
 
 /** Banner chào mừng: nền trời xanh, ảnh trường ở giữa, câu khẩu hiệu viết tay bên phải. */
 export function HeroBanner({ title = 'Chào mừng bạn trở lại!', subtitle = 'Học tập chăm chỉ - Vững bước tương lai' }) {

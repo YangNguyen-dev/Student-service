@@ -10,6 +10,7 @@ import { ANN_TYPES, PRIORITY, fmtDateTime, useToast } from '../../components/fea
 import { notificationService, NOTIFICATIONS_CHANGED_EVENT } from '../../services/notificationService';
 import { openFile, errMsg } from '../../services/featureServices';
 import { useTokens } from '../../theme/tokens';
+import PageIcon from '@mui/icons-material/NotificationsNoneOutlined';
 
 const STATUS_TABS = [
   { key: '', label: 'Hộp thư' }, { key: 'UNREAD', label: 'Chưa đọc' }, { key: 'ARCHIVED', label: 'Đã lưu trữ' },
@@ -44,7 +45,7 @@ export default function NotificationsPage() {
 
   return (
     <Box sx={{ maxWidth: 920 }}>
-      <PageHeader overline="Cá nhân · Thông báo" title="Thông báo của tôi"
+      <PageHeader icon={<PageIcon />} overline="Cá nhân · Thông báo" title="Thông báo của tôi"
         actions={<Button startIcon={<DoneAllRounded />} onClick={readAll}>Đánh dấu đã đọc tất cả</Button>} />
       <Tabs value={status} onChange={(_, v) => setStatus(v)} sx={{ mb: 2 }}>
         {STATUS_TABS.map((s) => <Tab key={s.key} value={s.key} label={s.label} />)}

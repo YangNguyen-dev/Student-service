@@ -6,6 +6,7 @@ import {
 } from '@mui/material';
 import { useTokens } from '../../theme/tokens';
 import { PageHeader, EmptyState, Tag } from '../../components/ui';
+import PageIcon from '@mui/icons-material/VerifiedOutlined';
 
 const RATING_LABEL = {
   TOT: { label: 'Tốt', tone: 'success' },
@@ -38,7 +39,7 @@ export default function StudentConduct() {
 
   return (
     <Box>
-      <PageHeader
+      <PageHeader icon={<PageIcon />}
         overline="Học sinh · Rèn luyện"
         title="Hạnh kiểm"
         subtitle={`Xếp loại hạnh kiểm theo từng học kỳ do giáo viên chủ nhiệm chấm${list.length ? ` · ${list.length} học kỳ đã xếp loại` : ''}.`}

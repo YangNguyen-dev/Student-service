@@ -12,6 +12,7 @@ import { useConfirm } from '../../context/useConfirm';
 import { useAuth } from '../../context/useAuth';
 import { useTokens } from '../../theme/tokens';
 import AudiencePicker from './AudiencePicker';
+import PageIcon from '@mui/icons-material/CampaignOutlined';
 
 const MANUAL_TYPES = ['GENERAL', 'ACADEMIC', 'EXAM', 'EVENT', 'PARENT_MEETING', 'DEADLINE', 'OTHER'];
 const EMPTY_FORM = {
@@ -55,7 +56,7 @@ export default function AnnouncementManagement() {
 
   return (
     <Box>
-      <PageHeader overline={isAdmin ? 'Quản trị · Thông báo' : 'Giáo viên · Thông báo'} title="Thông báo"
+      <PageHeader icon={<PageIcon />} overline={isAdmin ? 'Quản trị · Thông báo' : 'Giáo viên · Thông báo'} title="Thông báo"
         subtitle={isAdmin ? 'Soạn và gửi thông báo tới toàn trường, vai trò, khối, lớp hoặc từng người. Thông báo chỉ hiển thị trong hệ thống.'
           : 'Gửi thông báo tới lớp bạn chủ nhiệm / giảng dạy, hoặc tới từng học sinh của các lớp đó.'}
         actions={<Button variant="contained" startIcon={<AddRounded />} onClick={() => setCompose({ editing: null, form: { ...EMPTY_FORM, audienceScope: isAdmin ? 'ALL' : 'CLASS' } })}>Soạn thông báo</Button>} />

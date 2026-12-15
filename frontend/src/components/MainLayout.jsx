@@ -183,7 +183,7 @@ function SidebarContent({ items, collapsed, unread, onNavigate, onToggleCollapse
       </Box>
 
       <List component="nav" aria-label="Điều hướng chính" sx={{
-        p: 0, display: 'grid', alignContent: 'start', gap: 0.75, flex: 1, overflowY: 'auto', overflowX: 'hidden',
+        p: 0, display: 'grid', alignContent: 'start', gap: 0.75, flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden',
         '&::-webkit-scrollbar': { width: 4 }, '&::-webkit-scrollbar-thumb': { background: 'rgba(255,255,255,.2)', borderRadius: 2 },
       }}>
         {items.map((item) => {
@@ -261,7 +261,7 @@ function SidebarContent({ items, collapsed, unread, onNavigate, onToggleCollapse
         <Box sx={{
           position: 'relative', mt: 2, mx: -1.75, textAlign: 'center', pointerEvents: 'none',
           // màn hình thấp: nhường chỗ cho menu
-          '@media (max-height: 860px)': { display: 'none' },
+          '@media (max-height: 940px)': { display: 'none' },
         }}>
           <SchoolSketch />
           <Typography sx={{

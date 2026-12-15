@@ -12,6 +12,7 @@ import {
 } from '@mui/icons-material';
 import { useTokens } from '../../theme/tokens';
 import { PageHeader, EmptyState, Tag } from '../../components/ui';
+import PageIcon from '@mui/icons-material/HowToRegOutlined';
 
 const ROLE_META = {
   ADMIN: { label: 'Quản trị', tone: 'primary' },
@@ -69,7 +70,7 @@ export default function RegistrationApprovals() {
 
   return (
     <Box>
-      <PageHeader
+      <PageHeader icon={<PageIcon />}
         overline="Quản trị · Nhân sự"
         title="Duyệt đăng ký"
         subtitle={loading ? 'Đang tải danh sách…' : `${list.length} tài khoản đang chờ duyệt. Người dùng chỉ đăng nhập được sau khi được duyệt.`}

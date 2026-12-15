@@ -12,6 +12,7 @@ import {
 } from '@mui/icons-material';
 import { useTokens } from '../../theme/tokens';
 import { PageHeader, EmptyState, Tag } from '../../components/ui';
+import PageIcon from '@mui/icons-material/DateRangeOutlined';
 
 const formatDate = (d) => {
   if (!d) return '—';
@@ -140,7 +141,7 @@ export default function SemesterManagement() {
 
   return (
     <Box>
-      <PageHeader
+      <PageHeader icon={<PageIcon />}
         overline="Quản trị · Thời gian"
         title="Năm học & Học kỳ"
         subtitle="Khai báo năm học, các học kỳ trong năm, học kỳ hiện tại và ngày khóa sổ điểm."

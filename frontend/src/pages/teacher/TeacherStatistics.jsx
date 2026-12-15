@@ -9,6 +9,7 @@ import {
 } from 'recharts';
 import { useTokens } from '../../theme/tokens';
 import { PageHeader, Section, Stat, EmptyState } from '../../components/ui';
+import PageIcon from '@mui/icons-material/InsightsOutlined';
 
 /** Tiêu đề phần (cấp dưới PageHeader): serif + kẻ dòng mảnh. */
 function PartHeading({ title, subtitle }) {
@@ -232,7 +233,7 @@ export default function TeacherStatistics() {
 
   return (
     <Box>
-      <PageHeader
+      <PageHeader icon={<PageIcon />}
         overline={`Giáo viên · Thống kê${semLabel ? ` · ${semLabel}` : ''}`}
         title="Thống kê kết quả học tập"
         subtitle="Xếp loại học lực và điểm trung bình của lớp chủ nhiệm và các lớp giảng dạy."

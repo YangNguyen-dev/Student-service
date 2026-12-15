@@ -11,6 +11,7 @@ import { SearchRounded, RefreshRounded, AddRounded, EditRounded, DeleteRounded }
 import { useTokens } from '../../theme/tokens';
 import { PageHeader, EmptyState, Tag } from '../../components/ui';
 import { ROOM_TYPES } from '../../components/featureUtils';
+import PageIcon from '@mui/icons-material/MenuBookOutlined';
 
 export default function SubjectManagement() {
   const t = useTokens();
@@ -60,7 +61,7 @@ export default function SubjectManagement() {
 
   return (
     <Box>
-      <PageHeader
+      <PageHeader icon={<PageIcon />}
         overline="Quản trị · Đào tạo"
         title="Môn học"
         subtitle={`${subjects.length} môn học trong chương trình đào tạo.`}

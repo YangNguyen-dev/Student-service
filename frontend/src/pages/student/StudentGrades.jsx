@@ -7,6 +7,7 @@ import {
 import { useTokens, gradeColor, FONT_SANS } from '../../theme/tokens';
 import { classifyGrade, CLASSIFICATIONS } from '../../constants';
 import { PageHeader, EmptyState, Tag } from '../../components/ui';
+import PageIcon from '@mui/icons-material/WorkspacePremiumOutlined';
 
 /** Tông màu Tag theo xếp loại học lực. */
 const CLASSIFICATION_TONE = {
@@ -91,7 +92,7 @@ export default function StudentGrades() {
 
   return (
     <Box>
-      <PageHeader
+      <PageHeader icon={<PageIcon />}
         overline="Học sinh · Kết quả học tập"
         title="Bảng điểm"
         subtitle={`${semLabel} · ${grades.length} môn học`}

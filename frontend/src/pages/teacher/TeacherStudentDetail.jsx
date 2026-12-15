@@ -1,14 +1,19 @@
 import { useEffect, useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { teacherService } from '../../services/teacherService';
 import {
   Box, Typography, CircularProgress, Alert, Avatar, Button, Grid,
-  Table, TableHead, TableRow, TableCell, TableBody, TableContainer, MenuItem, TextField,
+  Table, TableHead, TableRow, TableCell, TableBody, TableContainer, MenuItem, TextField, Tabs, Tab,
 } from '@mui/material';
-import { ArrowBackRounded, PersonRounded } from '@mui/icons-material';
+import {
+  ArrowBackRounded, PersonRounded, StarRounded, EmojiEventsRounded, TrendingUpRounded, ReportProblemRounded,
+  MenuBookRounded, SpaceDashboardOutlined, ViewListOutlined,
+} from '@mui/icons-material';
 import { useTokens, gradeColor } from '../../theme/tokens';
-import { PageHeader, Section } from '../../components/ui';
+import { PageHeader, Section, Stat, BarList } from '../../components/ui';
+import { fmt1, mean, rankOf } from './classInsights';
 import { genderLabel } from '../../constants';
+import PageIcon from '@mui/icons-material/PersonSearchOutlined';
 
 /** Một dòng trong "phiếu hồ sơ": nhãn nhỏ muted, giá trị màu mực, kẻ dòng phía dưới. */
 function InfoRow({ label, children, t }) {
@@ -28,6 +33,8 @@ export default function TeacherStudentDetail() {
   const t = useTokens();
   const { studentId } = useParams();
   const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
+  const view = params.get('view') === 'detail' ? 'detail' : 'overview';
   const [profile, setProfile] = useState(null);
   const [grades, setGrades] = useState([]);
   const [semesters, setSemesters] = useState([]);
@@ -77,7 +84,7 @@ export default function TeacherStudentDetail() {
 
   return (
     <Box>
-      <PageHeader
+      <PageHeader icon={<PageIcon />}
         overline="Giáo viên · Hồ sơ học sinh"
         title={profile.fullName || profile.username}
         subtitle={[
@@ -95,7 +102,18 @@ export default function TeacherStudentDetail() {
         </>}
       />
 
-      <Grid container spacing={3}>
+      <Tabs value={view} sx={{ mb: 2.25 }} onChange={(_, v) => {
+        const next = new URLSearchParams(params);
+        next.set('view', v);
+        setParams(next, { replace: true });
+      }}>
+        <Tab value="overview" icon={<SpaceDashboardOutlined fontSize="small" />} iconPosition="start" label="Tổng quan" />
+        <Tab value="detail" icon={<ViewListOutlined fontSize="small" />} iconPosition="start" label="Chi tiết" />
+      </Tabs>
+
+      {view === 'overview' && <StudentOverview grades={grades} semesterLabel={currentSem ? `${currentSem.name} — ${currentSem.academicYearName}` : ''} />}
+
+      {view === 'detail' && <Grid container spacing={3}>
         <Grid size={{ xs: 12, md: 4 }}>
           <Section title="Phiếu hồ sơ">
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, pb: 2, borderBottom: `1px solid ${t.border}` }}>
@@ -164,7 +182,38 @@ export default function TeacherStudentDetail() {
             </TableContainer>
           </Section>
         </Grid>
-      </Grid>
+      </Grid>}
+    </Box>
+  );
+}
+
+/** Tổng quan học tập của một học sinh trong học kỳ đang chọn. */
+function StudentOverview({ grades, semesterLabel }) {
+  const t = useTokens();
+  const scored = grades.filter((g) => g.averageScore != null);
+  const avg = mean(scored.map((g) => g.averageScore));
+  const sorted = [...scored].sort((a, b) => b.averageScore - a.averageScore);
+  const best = sorted[0];
+  const weak = sorted.filter((g) => g.averageScore < 5);
+  const lowest = sorted[sorted.length - 1];
+  return (
+    <Box sx={{ display: 'grid', gap: 2 }}>
+      <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', lg: 'repeat(4, minmax(0, 1fr))' } }}>
+        <Stat icon={<StarRounded />} tone="warning" label="Điểm TB học kỳ" value={fmt1(avg)} note={semesterLabel || undefined} />
+        <Stat icon={<EmojiEventsRounded />} tone={rankOf(avg)?.tone || 'ink'} label="Xếp loại học lực" value={rankOf(avg)?.label || '—'}
+          note={`${scored.length}/${grades.length} môn đã có điểm TB`} />
+        <Stat icon={<TrendingUpRounded />} tone="primary" label="Môn cao nhất" value={best ? fmt1(best.averageScore) : '—'}
+          note={best?.subjectName} />
+        <Stat icon={<ReportProblemRounded />} tone="error" label="Môn dưới 5,0" value={weak.length}
+          note={weak.length ? weak.map((g) => g.subjectName).join(', ') : (lowest ? `Thấp nhất: ${lowest.subjectName} (${fmt1(lowest.averageScore)})` : undefined)} />
+      </Box>
+      <Section title="Điểm trung bình từng môn" icon={<MenuBookRounded />}>
+        <BarList max={10} emptyText="Học sinh chưa có điểm trong học kỳ này"
+          items={sorted.map((g) => ({ label: g.subjectName, value: g.averageScore, display: fmt1(g.averageScore), color: rankOf(g.averageScore)?.color }))} />
+        <Typography variant="caption" sx={{ color: t.faint, display: 'block', mt: 1.5 }}>
+          Xem từng cột điểm ở tab “Chi tiết”.
+        </Typography>
+      </Section>
     </Box>
   );
 }

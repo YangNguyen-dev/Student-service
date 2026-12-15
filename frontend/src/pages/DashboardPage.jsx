@@ -16,8 +16,9 @@ import { teacherService } from '../services/teacherService';
 import { adminService } from '../services/adminService';
 import { notificationService } from '../services/notificationService';
 import { roomService } from '../services/featureServices';
-import { HeroBanner, QuickActionCard, WidgetCard, SCHOOL_PHOTO } from './dashboard/DashboardWidgets';
+import { HeroBanner, QuickActionCard, WidgetCard } from './dashboard/DashboardWidgets';
 import { useTokens } from '../theme/tokens';
+import { SCHOOL_INFO } from '../constants';
 import { Section, Stat, EmptyState, Tag } from '../components/ui';
 
 /* ───── helpers ───── */
@@ -515,7 +516,7 @@ function StudentDashboard({ user, navigate }) {
           <Card sx={{ borderRadius: 3, overflow: 'hidden' }}>
             <Box sx={{
               height: 132, position: 'relative',
-              background: `linear-gradient(180deg, rgba(255,255,255,0) 55%, ${t.paper} 100%), url(${SCHOOL_PHOTO}) center 35% / cover`,
+              background: `linear-gradient(180deg, rgba(255,255,255,0) 55%, ${t.paper} 100%), url(${SCHOOL_INFO.photo}) center 35% / cover`,
             }}>
               <Avatar src={avatarUrl || undefined} alt={name} sx={{
                 position: 'absolute', left: '50%', bottom: -44, transform: 'translateX(-50%)',

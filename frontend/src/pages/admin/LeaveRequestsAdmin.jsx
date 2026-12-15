@@ -9,6 +9,7 @@ import { leaveService, errMsg } from '../../services/featureServices';
 import { adminService } from '../../services/adminService';
 import { LeaveDetailDialog, LeaveTable } from '../shared/LeaveComponents';
 import { useTokens } from '../../theme/tokens';
+import PageIcon from '@mui/icons-material/EventNoteOutlined';
 
 const EMPTY = { role: '', status: '', type: '', classId: '', from: '', to: '', q: '' };
 const clean = (f) => Object.fromEntries(Object.entries(f).filter(([, v]) => v !== '' && v != null));
@@ -18,7 +19,7 @@ export default function LeaveRequestsAdmin() {
   const [tab, setTab] = useState(0);
   return (
     <Box>
-      <PageHeader overline="Quản trị · Đơn nghỉ" title="Đơn nghỉ phép"
+      <PageHeader icon={<PageIcon />} overline="Quản trị · Đơn nghỉ" title="Đơn nghỉ phép"
         subtitle="Admin duyệt đơn của giáo viên; đơn của học sinh do giáo viên chủ nhiệm duyệt. Duyệt đơn không tự thay đổi điểm danh hay phân công dạy thay." />
       <Tabs value={tab} onChange={(_, v) => setTab(v)} sx={{ mb: 2 }}>
         <Tab label="Danh sách đơn" />

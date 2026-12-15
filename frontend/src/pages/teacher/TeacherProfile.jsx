@@ -11,6 +11,7 @@ import CloseRounded from '@mui/icons-material/CloseRounded';
 import { EditRounded, SaveRounded, CancelRounded, CameraAltRounded, VisibilityRounded, VisibilityOffRounded, KeyboardArrowDownRounded } from '@mui/icons-material';
 import { useTokens } from '../../theme/tokens';
 import { PageHeader, Section } from '../../components/ui';
+import PageIcon from '@mui/icons-material/AccountCircleOutlined';
 
 /** Một dòng trong "phiếu hồ sơ": nhãn nhỏ bên trái, giá trị bên phải, kẻ dòng phía dưới. */
 function InfoRow({ label, children, t }) {
@@ -143,7 +144,7 @@ export default function TeacherProfile() {
 
   return (
     <Box sx={{ maxWidth: 760, mx: 'auto' }}>
-      <PageHeader
+      <PageHeader icon={<PageIcon />}
         overline="Giáo viên · Hồ sơ"
         title="Thông tin cá nhân"
         subtitle="Xem và chỉnh sửa thông tin của bạn"

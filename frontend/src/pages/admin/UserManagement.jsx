@@ -13,6 +13,7 @@ import {
 } from '@mui/icons-material';
 import { useTokens } from '../../theme/tokens';
 import { PageHeader, EmptyState, Tag } from '../../components/ui';
+import PageIcon from '@mui/icons-material/ManageAccountsOutlined';
 
 const ROLE_META = {
   ADMIN: { label: 'Quản trị', tone: 'primary' },
@@ -106,7 +107,7 @@ export default function UserManagement() {
 
   return (
     <Box>
-      <PageHeader
+      <PageHeader icon={<PageIcon />}
         overline="Quản trị · Nhân sự"
         title="Người dùng"
         subtitle={`${users.length} tài khoản trong hệ thống — khóa, mở khóa, đặt lại mật khẩu hoặc xóa tài khoản.`}

@@ -13,6 +13,7 @@ import {
 } from '@mui/icons-material';
 import { useTokens } from '../../theme/tokens';
 import { PageHeader, EmptyState, Tag } from '../../components/ui';
+import PageIcon from '@mui/icons-material/ClassOutlined';
 
 export default function ClassroomManagement() {
   const t = useTokens();
@@ -118,7 +119,7 @@ export default function ClassroomManagement() {
 
   return (
     <Box>
-      <PageHeader
+      <PageHeader icon={<PageIcon />}
         overline="Quản trị · Đào tạo"
         title="Lớp học"
         subtitle={`${classrooms.length} lớp học — tạo lớp theo năm học, phân công GVCN và theo dõi sĩ số.`}

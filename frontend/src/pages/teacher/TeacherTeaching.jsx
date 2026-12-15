@@ -1,16 +1,22 @@
 import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { teacherService } from '../../services/teacherService';
 import {
   Box, Typography, Card, CardContent, Table, TableBody, TableCell, TableContainer,
-  TableHead, TableRow, CircularProgress, Alert, Button, Grid,
+  TableHead, TableRow, CircularProgress, Alert, Button, Grid, Tabs, Tab,
   Dialog, DialogTitle, DialogContent, DialogActions, TextField, MenuItem,
 } from '@mui/material';
 import {
   VisibilityRounded, GradeRounded, ArrowBackRounded, SaveRounded,
+  SpaceDashboardOutlined, GroupsRounded, StarRounded, TaskAltRounded, TrendingUpRounded, ClassRounded,
+  BarChartRounded, WorkspacePremiumRounded, ReportProblemRounded, RuleRounded,
 } from '@mui/icons-material';
 import { useTokens, gradeColor } from '../../theme/tokens';
-import { PageHeader, EmptyState } from '../../components/ui';
+import { PageHeader, EmptyState, Stat, Section, BarList } from '../../components/ui';
+import { fmt1, mean, pct, rankDistribution, rankOf } from './classInsights';
+import { StudentShortList } from './InsightWidgets';
 import { genderLabel } from '../../constants';
+import PageIcon from '@mui/icons-material/AutoStoriesOutlined';
 
 const formatDate = (d) => {
   if (!d) return '—';
@@ -36,7 +42,10 @@ export default function TeacherTeaching() {
   const [students, setStudents] = useState([]);
   const [grades, setGrades] = useState([]);
   const [detailLoading, setDetailLoading] = useState(false);
-  const [view, setView] = useState('list'); // 'list' | 'students' | 'grades'
+  const [view, setView] = useState('list'); // 'list' | 'overview' | 'students' | 'grades'
+  const navigate = useNavigate();
+  const [classStats, setClassStats] = useState({}); // classId → { avg, graded, passed }
+  const [overview, setOverview] = useState(null); // { students, grades } của lớp đang xem tổng quan
   const [gradeDialog, setGradeDialog] = useState({ open: false });
   const [gradeInputs, setGradeInputs] = useState([]);
   const [saving, setSaving] = useState(false);
@@ -61,6 +70,35 @@ export default function TeacherTeaching() {
       finally { setLoading(false); }
     })();
   }, []);
+
+  // Số liệu tóm tắt cho từng lớp (điểm môn của GV) theo học kỳ đang chọn
+  useEffect(() => {
+    if (!classrooms.length) return undefined;
+    let alive = true;
+    Promise.all(classrooms.map((c) => teacherService.getGradesByClass(c.classId, selectedSemester || undefined)
+      .then((g) => [c.classId, g]).catch(() => [c.classId, []])))
+      .then((pairs) => {
+        if (!alive) return;
+        setClassStats(Object.fromEntries(pairs.map(([id, g]) => {
+          const avgs = (g || []).map((x) => x.averageScore).filter((v) => v != null);
+          return [id, { avg: mean(avgs), graded: avgs.length, passed: avgs.filter((v) => v >= 5).length }];
+        })));
+      });
+    return () => { alive = false; };
+  }, [classrooms, selectedSemester]);
+
+  const viewOverview = async (cls, semId = selectedSemester) => {
+    setSelectedClass(cls); setDetailLoading(true); setView('overview');
+    try {
+      const [sts, grs] = await Promise.all([
+        teacherService.getStudentsByClass(cls.classId),
+        teacherService.getGradesByClass(cls.classId, semId || undefined),
+      ]);
+      setStudents(sts);
+      setOverview({ students: sts, grades: grs || [] });
+    } catch { setError('Không thể tải tổng quan lớp'); }
+    finally { setDetailLoading(false); }
+  };
 
   const viewStudents = async (cls) => {
     setSelectedClass(cls); setDetailLoading(true); setView('students');
@@ -202,15 +240,37 @@ export default function TeacherTeaching() {
   return (
     <Box>
       {view === 'list' && (
-        <PageHeader
+        <PageHeader icon={<PageIcon />}
           overline="Giáo viên · Giảng dạy"
           title="Lớp dạy học"
           subtitle={`${classrooms.length} lớp · Quản lý danh sách và sổ điểm${semLabel ? ` · ${semLabel}` : ''}`}
           actions={semesterSelect((e) => setSelectedSemester(e.target.value))}
         />
       )}
+      {view === 'overview' && (
+        <PageHeader icon={<PageIcon />}
+          overline="Giáo viên · Giảng dạy"
+          title={`Tổng quan lớp ${selectedClass?.classroomName || ''}`}
+          subtitle={[semLabel && `Học kỳ: ${semLabel}`, selectedClass?.homeroomTeacher && `GVCN: ${selectedClass.homeroomTeacher}`].filter(Boolean).join(' · ') || undefined}
+          actions={<>
+            {backButton}
+            {semesterSelect((e) => { setSelectedSemester(e.target.value); if (selectedClass) viewOverview(selectedClass, e.target.value); }, 200)}
+          </>}
+        />
+      )}
+      {view !== 'list' && selectedClass && (
+        <Tabs value={view} sx={{ mb: 2.25 }} onChange={(_, v) => {
+          if (v === 'overview') viewOverview(selectedClass);
+          else if (v === 'students') viewStudents(selectedClass);
+          else viewGrades(selectedClass);
+        }}>
+          <Tab value="overview" icon={<SpaceDashboardOutlined fontSize="small" />} iconPosition="start" label="Tổng quan" />
+          <Tab value="students" icon={<VisibilityRounded fontSize="small" />} iconPosition="start" label="Danh sách học sinh" />
+          <Tab value="grades" icon={<GradeRounded fontSize="small" />} iconPosition="start" label="Sổ điểm" />
+        </Tabs>
+      )}
       {view === 'students' && (
-        <PageHeader
+        <PageHeader icon={<PageIcon />}
           overline="Giáo viên · Giảng dạy"
           title={`Học sinh lớp ${selectedClass?.classroomName || ''}`}
           subtitle={`Sĩ số: ${students.length} học sinh`}
@@ -221,7 +281,7 @@ export default function TeacherTeaching() {
         />
       )}
       {view === 'grades' && (
-        <PageHeader
+        <PageHeader icon={<PageIcon />}
           overline="Giáo viên · Sổ điểm"
           title={`Điểm lớp ${selectedClass?.classroomName || ''}`}
           subtitle={semLabel ? `Học kỳ đang xem: ${semLabel}` : undefined}
@@ -242,25 +302,57 @@ export default function TeacherTeaching() {
         classrooms.length === 0 ? (
           <Card><EmptyState title="Chưa được phân công lớp dạy" /></Card>
         ) : (
-          <Grid container spacing={2}>
-            {classrooms.map((c) => (
-              <Grid size={{ xs: 12, sm: 6, md: 4 }} key={c.classId}>
-                <Card sx={{ height: '100%', '&:hover': { borderColor: t.primary } }}>
-                  <CardContent>
-                    <Typography variant="overline" component="div" sx={{ color: t.muted }}>Lớp</Typography>
-                    <Typography variant="h5" sx={{ color: t.ink, lineHeight: 1.2 }}>{c.classroomName}</Typography>
-                    <Typography variant="body2" sx={{ color: t.muted, mt: 0.5, minHeight: 20 }}>
-                      {c.homeroomTeacher ? `GVCN: ${c.homeroomTeacher}` : ''}
-                    </Typography>
-                    <Box sx={{ display: 'flex', gap: 1, mt: 2, pt: 1.5, borderTop: `1px solid ${t.border}` }}>
-                      <Button size="small" startIcon={<VisibilityRounded />} onClick={() => viewStudents(c)}>Danh sách</Button>
-                      <Button size="small" startIcon={<GradeRounded />} onClick={() => viewGrades(c)}>Điểm</Button>
-                    </Box>
-                  </CardContent>
-                </Card>
-              </Grid>
-            ))}
-          </Grid>
+          <>
+            <TeachingSummary classrooms={classrooms} classStats={classStats} />
+            <Grid container spacing={2}>
+              {classrooms.map((c) => {
+                const st = classStats[c.classId];
+                return (
+                  <Grid size={{ xs: 12, sm: 6, lg: 4 }} key={c.classId}>
+                    <Card sx={{ height: '100%', '&:hover': { borderColor: t.primary } }}>
+                      <CardContent>
+                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+                          <Box sx={{
+                            width: 52, height: 52, borderRadius: '50%', display: 'grid', placeItems: 'center', flexShrink: 0,
+                            color: '#3B6FE0', backgroundColor: t.isDark ? 'rgba(255,255,255,.06)' : '#E7EFFF',
+                          }}><ClassRounded /></Box>
+                          <Box sx={{ minWidth: 0 }}>
+                            <Typography variant="h5" sx={{ color: t.ink, lineHeight: 1.2 }}>Lớp {c.classroomName}</Typography>
+                            <Typography variant="body2" noWrap sx={{ color: t.muted }}>
+                              {c.homeroomTeacher ? `GVCN: ${c.homeroomTeacher}` : 'Chưa có GVCN'}
+                            </Typography>
+                          </Box>
+                        </Box>
+                        <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', mt: 2, textAlign: 'center' }}>
+                          {[
+                            { label: 'Sĩ số', value: c.studentCount ?? '—' },
+                            { label: 'Điểm TB môn', value: fmt1(st?.avg), color: rankOf(st?.avg)?.color },
+                            { label: 'Tỉ lệ đạt', value: st?.graded ? `${pct(st.passed, st.graded)}%` : '—' },
+                          ].map((m, i) => (
+                            <Box key={m.label} sx={{ borderLeft: i ? `1px solid ${t.border}` : 'none' }}>
+                              <Typography className="tabular" sx={{ fontWeight: 700, fontSize: '1.15rem', color: m.color || t.ink }}>{m.value}</Typography>
+                              <Typography variant="caption" sx={{ color: t.muted }}>{m.label}</Typography>
+                            </Box>
+                          ))}
+                        </Box>
+                        <Box sx={{ display: 'flex', gap: 0.5, mt: 2, pt: 1.5, borderTop: `1px solid ${t.border}`, flexWrap: 'wrap' }}>
+                          <Button size="small" variant="contained" startIcon={<SpaceDashboardOutlined />} onClick={() => viewOverview(c)}>Tổng quan</Button>
+                          <Button size="small" startIcon={<VisibilityRounded />} onClick={() => viewStudents(c)}>Danh sách</Button>
+                          <Button size="small" startIcon={<GradeRounded />} onClick={() => viewGrades(c)}>Sổ điểm</Button>
+                        </Box>
+                      </CardContent>
+                    </Card>
+                  </Grid>
+                );
+              })}
+            </Grid>
+          </>
+        )
+      )}
+
+      {view === 'overview' && (
+        detailLoading || !overview ? <Card>{loadingBox}</Card> : (
+          <ClassOverview data={overview} onOpen={(id) => navigate(`/teacher/students/${id}`)} onGrades={() => viewGrades(selectedClass)} />
         )
       )}
 
@@ -282,7 +374,11 @@ export default function TeacherTeaching() {
                     <TableRow key={s.studentId} hover>
                       <TableCell align="center" className="tabular" sx={{ color: t.muted }}>{idx + 1}</TableCell>
                       <TableCell className="tabular" sx={{ color: t.muted }}>{s.studentCode || '—'}</TableCell>
-                      <TableCell sx={{ color: t.ink, fontWeight: 500 }}>{s.fullName || s.username}</TableCell>
+                      <TableCell>
+                        <Typography component="span" onClick={() => navigate(`/teacher/students/${s.studentId}`)} sx={{
+                          color: t.primary, fontWeight: 500, fontSize: '0.875rem', cursor: 'pointer', '&:hover': { textDecoration: 'underline' },
+                        }}>{s.fullName || s.username}</Typography>
+                      </TableCell>
                       <TableCell align="center" sx={{ color: t.muted }}>{genderLabel(s.gender)}</TableCell>
                       <TableCell align="center" className="tabular" sx={{ color: t.muted }}>{formatDate(s.dateOfBirth)}</TableCell>
                       <TableCell sx={{ color: t.muted }}>{s.email || '—'}</TableCell>
@@ -390,6 +486,82 @@ export default function TeacherTeaching() {
           </Button>
         </DialogActions>
       </Dialog>
+    </Box>
+  );
+}
+
+/** Dải số liệu chung của các lớp giảng dạy (môn của giáo viên, học kỳ đang chọn). */
+function TeachingSummary({ classrooms, classStats }) {
+  const stats = Object.values(classStats);
+  const graded = stats.reduce((a, s) => a + s.graded, 0);
+  const passed = stats.reduce((a, s) => a + s.passed, 0);
+  const weighted = graded ? stats.reduce((a, s) => a + (s.avg ?? 0) * s.graded, 0) / graded : null;
+  const totalStudents = classrooms.reduce((a, c) => a + (c.studentCount || 0), 0);
+  const best = classrooms
+    .map((c) => ({ name: c.classroomName, avg: classStats[c.classId]?.avg }))
+    .filter((c) => c.avg != null)
+    .sort((a, b) => b.avg - a.avg)[0];
+  return (
+    <Box sx={{ display: 'grid', gap: 2, mb: 2.5, gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', lg: 'repeat(4, minmax(0, 1fr))' } }}>
+      <Stat icon={<ClassRounded />} tone="primary" label="Số lớp giảng dạy" value={classrooms.length} />
+      <Stat icon={<GroupsRounded />} tone="accent" label="Tổng số học sinh" value={totalStudents} note={`${graded} em đã có điểm`} />
+      <Stat icon={<StarRounded />} tone="warning" label="Điểm TB môn (chung)" value={fmt1(weighted)}
+        note={weighted != null ? `Xếp loại ${rankOf(weighted)?.label}` : 'Chưa có điểm'} />
+      <Stat icon={<TaskAltRounded />} tone="success" label="Tỉ lệ đạt (≥ 5,0)" value={graded ? `${pct(passed, graded)}%` : '—'}
+        note={best ? `Cao nhất: lớp ${best.name} (${fmt1(best.avg)})` : undefined} />
+    </Box>
+  );
+}
+
+/** Tổng quan một lớp: điểm môn của giáo viên theo học kỳ. */
+function ClassOverview({ data, onOpen, onGrades }) {
+  const t = useTokens();
+  const byStudent = Object.fromEntries(data.grades.map((g) => [g.studentId, g]));
+  const rows = data.students.map((s) => {
+    const g = byStudent[s.studentId];
+    return { id: s.studentId, name: s.fullName || s.username, code: s.studentCode, avg: g?.averageScore ?? null, g };
+  });
+  const graded = rows.filter((r) => r.avg != null);
+  const avg = mean(graded.map((r) => r.avg));
+  const passed = graded.filter((r) => r.avg >= 5).length;
+  const sorted = [...graded].sort((a, b) => b.avg - a.avg);
+  const columns = [
+    { field: 'oralScore', label: 'Thường xuyên 1' }, { field: 'quiz15Score', label: 'Thường xuyên 2' },
+    { field: 'midtermScore', label: 'Giữa kỳ' }, { field: 'finalScore', label: 'Cuối kỳ' },
+  ].map((c) => {
+    const v = mean(rows.map((r) => r.g?.[c.field]));
+    return { label: c.label, value: v ?? 0, display: fmt1(v), color: rankOf(v)?.color };
+  });
+  const missing = rows.filter((r) => !r.g || ['oralScore', 'quiz15Score', 'midtermScore', 'finalScore'].some((f) => r.g[f] == null)).length;
+  const toItem = (r) => ({ id: r.id, name: r.name, code: r.code, value: fmt1(r.avg), tone: rankOf(r.avg)?.tone, note: rankOf(r.avg)?.label });
+
+  return (
+    <Box sx={{ display: 'grid', gap: 2 }}>
+      <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', lg: 'repeat(4, minmax(0, 1fr))' } }}>
+        <Stat icon={<GroupsRounded />} tone="primary" label="Sĩ số" value={rows.length} note={`${graded.length} em đã có điểm TB`} />
+        <Stat icon={<StarRounded />} tone="warning" label="Điểm TB môn" value={fmt1(avg)} note={avg != null ? `Xếp loại ${rankOf(avg)?.label}` : 'Chưa có điểm'} />
+        <Stat icon={<TaskAltRounded />} tone="success" label="Tỉ lệ đạt (≥ 5,0)" value={graded.length ? `${pct(passed, graded.length)}%` : '—'}
+          note={`${passed}/${graded.length} học sinh`} />
+        <Box role="button" tabIndex={0} onClick={onGrades} onKeyDown={(e) => { if (e.key === 'Enter') onGrades(); }} sx={{ cursor: 'pointer' }}>
+          <Stat icon={<RuleRounded />} tone="error" label="Còn thiếu cột điểm" value={missing} note="Bấm để mở sổ điểm" />
+        </Box>
+      </Box>
+      <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', md: 'repeat(2, minmax(0, 1fr))' } }}>
+        <Section title="Phân bố kết quả" icon={<BarChartRounded />} sx={{ height: '100%' }}>
+          <BarList items={rankDistribution(rows.map((r) => r.avg))} max={Math.max(1, rows.length)} />
+        </Section>
+        <Section title="Điểm trung bình theo cột điểm" icon={<TrendingUpRounded />} sx={{ height: '100%' }}>
+          <BarList items={columns} max={10} />
+          <Typography variant="caption" sx={{ color: t.faint, display: 'block', mt: 1.5 }}>Thang điểm 10, tính trên các học sinh đã có điểm ở cột đó.</Typography>
+        </Section>
+      </Box>
+      <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', md: 'repeat(2, minmax(0, 1fr))' } }}>
+        <StudentShortList title="Điểm cao nhất" icon={<WorkspacePremiumRounded />} iconColor="#F5A524"
+          items={sorted.slice(0, 5).map(toItem)} onOpen={onOpen} emptyText="Chưa có điểm." />
+        <StudentShortList title="Cần hỗ trợ (dưới 5,0)" icon={<ReportProblemRounded />} iconColor="#D93D42"
+          items={sorted.filter((r) => r.avg < 5).reverse().slice(0, 6).map(toItem)} onOpen={onOpen}
+          emptyText="Không có học sinh dưới trung bình." />
+      </Box>
     </Box>
   );
 }

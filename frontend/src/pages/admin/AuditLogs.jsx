@@ -4,6 +4,7 @@ import { PageHeader, Section } from '../../components/ui';
 import { AuditTable } from '../../components/feature';
 import { AUDIT_TYPES, useToast } from '../../components/featureUtils';
 import { announcementService, errMsg } from '../../services/featureServices';
+import PageIcon from '@mui/icons-material/HistoryRounded';
 
 /** Admin: nhật ký thao tác của các phân hệ phòng học, đơn nghỉ, hồ sơ, thông báo, nhắc việc. */
 export default function AuditLogs() {
@@ -16,7 +17,7 @@ export default function AuditLogs() {
   }, [type, limit, toast]);
   return (
     <Box>
-      <PageHeader overline="Quản trị · Nhật ký" title="Nhật ký thao tác"
+      <PageHeader icon={<PageIcon />} overline="Quản trị · Nhật ký" title="Nhật ký thao tác"
         subtitle="Ai làm gì, lúc nào: đổi phòng, duyệt đơn, sửa hồ sơ / kỷ luật, gửi và thu hồi thông báo." />
       <Section title="Nhật ký" subtitle={`${rows.length} bản ghi gần nhất`} noPadding actions={
         <Box sx={{ display: 'flex', gap: 1 }}>

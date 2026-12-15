@@ -10,6 +10,7 @@ import {
 import { SearchRounded, RefreshRounded, LinkRounded } from '@mui/icons-material';
 import { useTokens } from '../../theme/tokens';
 import { PageHeader, EmptyState, Tag } from '../../components/ui';
+import PageIcon from '@mui/icons-material/CoPresentOutlined';
 
 const formatDate = (d) => {
   if (!d) return '—';
@@ -74,7 +75,7 @@ export default function TeacherManagement() {
 
   return (
     <Box>
-      <PageHeader
+      <PageHeader icon={<PageIcon />}
         overline="Quản trị · Nhân sự"
         title="Giáo viên"
         subtitle={`${teachers.length} giáo viên — tra cứu hồ sơ và phân công môn dạy.`}

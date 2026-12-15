@@ -15,6 +15,7 @@ import { ROOM_TYPES, fmtDateTime } from '../../components/featureUtils';
 import { useConfirm } from '../../context/useConfirm';
 import { useTokens } from '../../theme/tokens';
 import { PageHeader, Tag } from '../../components/ui';
+import PageIcon from '@mui/icons-material/CalendarMonthOutlined';
 
 const HOMEROOM_ID = '__HOMEROOM__';
 const CEREMONY_ID = '__CEREMONY__';
@@ -320,7 +321,7 @@ export default function ScheduleManagement() {
 
   return (
     <Box>
-      <PageHeader
+      <PageHeader icon={<PageIcon />}
         overline="Quản trị · Thời gian"
         title="Thời khóa biểu"
         subtitle={`${subtitleParts.length ? `${subtitleParts.join(' · ')}. ` : ''}Bấm vào ô trống để thêm tiết; di chuột lên tiết đã xếp để sửa hoặc xóa.`}

@@ -5,9 +5,10 @@ import {
   Table, TableHead, TableBody, TableRow, TableCell,
 } from '@mui/material';
 import { LightModeOutlined, DarkModeOutlined } from '@mui/icons-material';
-import { useTokens, FONT_SANS, TOKENS, CHART_COLORS } from '../theme/tokens';
+import { useTokens, FONT_SANS, FONT_SCRIPT } from '../theme/tokens';
+import { SCHOOL_INFO } from '../constants';
+import { SchoolBrand } from '../components/AuthBrand';
 import { CLASSIFICATIONS } from '../constants';
-import { Monogram } from '../components/ui';
 
 /* ─────────────── dữ liệu trình bày ─────────────── */
 
@@ -79,16 +80,8 @@ export default function HomePage() {
       {/* ── HEADER ── */}
       <Box component="header" sx={{ backgroundColor: t.paper, borderBottom: `1px solid ${t.border}` }}>
         <Container maxWidth="lg" sx={{ display: 'flex', alignItems: 'center', gap: 1.5, height: 64 }}>
-          <Box onClick={() => navigate('/')} sx={{ display: 'flex', alignItems: 'center', gap: 1.25, cursor: 'pointer', minWidth: 0 }}>
-            <Monogram />
-            <Box sx={{ minWidth: 0 }}>
-              <Typography sx={{ fontFamily: FONT_SANS, fontWeight: 700, fontSize: '1.1rem', lineHeight: 1.15, color: t.ink, whiteSpace: 'nowrap' }}>
-                Quản lý Học tập
-              </Typography>
-              <Typography sx={{ display: { xs: 'none', sm: 'block' }, fontSize: '0.7rem', color: t.faint, lineHeight: 1.2 }}>
-                Sổ điểm · Thời khóa biểu · Hồ sơ học sinh
-              </Typography>
-            </Box>
+          <Box onClick={() => navigate('/')} sx={{ cursor: 'pointer', minWidth: 0 }}>
+            <SchoolBrand size={34} />
           </Box>
 
           <Box sx={{ flex: 1 }} />
@@ -109,7 +102,10 @@ export default function HomePage() {
 
       {/* ── MỞ ĐẦU ── */}
       <Box sx={{ backgroundColor: t.paper, borderBottom: `1px solid ${t.border}` }}>
-        <Container maxWidth="lg" sx={{ py: { xs: 5, md: 8 } }}>
+        <Container maxWidth="lg" sx={{
+          py: { xs: 5, md: 7 }, display: 'grid', gap: { xs: 4, md: 5 }, alignItems: 'center',
+          gridTemplateColumns: { xs: '1fr', md: '1.15fr 1fr' },
+        }}>
           <Box sx={{ maxWidth: 760 }}>
             <Typography variant="overline" component="div" sx={{ color: t.accent, mb: 1 }}>
               Hệ thống quản lý học vụ trường phổ thông
@@ -137,6 +133,16 @@ export default function HomePage() {
             </Box>
             <Typography variant="body2" sx={{ color: t.faint, mt: 1.5 }}>
               Tài khoản mới cần được quản trị viên nhà trường duyệt trước khi sử dụng.
+            </Typography>
+          </Box>
+          {/* Ảnh trường + khẩu hiệu, đồng bộ với banner trong hệ thống */}
+          <Box sx={{
+            position: 'relative', borderRadius: 4, overflow: 'hidden', minHeight: { xs: 200, md: 320 },
+            background: `linear-gradient(180deg, rgba(21,42,82,0) 40%, rgba(21,42,82,.85) 100%), url(${SCHOOL_INFO.photo}) center / cover`,
+            boxShadow: '0 16px 40px rgba(28,64,120,.22)', display: 'flex', alignItems: 'flex-end', p: 3,
+          }}>
+            <Typography sx={{ fontFamily: FONT_SCRIPT, fontSize: { xs: '1.5rem', md: '1.9rem' }, color: '#fff', lineHeight: 1.25, textShadow: '0 2px 8px rgba(0,0,0,.35)' }}>
+              {SCHOOL_INFO.quote.join(' ')}
             </Typography>
           </Box>
         </Container>
@@ -231,10 +237,7 @@ export default function HomePage() {
             display: 'flex', flexDirection: { xs: 'column', md: 'row' }, gap: 2,
             justifyContent: 'space-between', alignItems: { xs: 'flex-start', md: 'center' },
           }}>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25 }}>
-              <Monogram size={26} />
-              <Typography sx={{ fontFamily: FONT_SANS, fontWeight: 700, color: t.ink }}>Quản lý Học tập</Typography>
-            </Box>
+            <SchoolBrand size={26} compact />
             <Typography variant="body2" sx={{ color: t.muted }}>
               Liên hệ: duonghoangfc6@gmail.com · 0392 313 869 · TP. Đà Nẵng
             </Typography>

@@ -7,6 +7,7 @@ import {
 } from '@mui/material';
 import { useTokens } from '../../theme/tokens';
 import { PageHeader, Section, Stat } from '../../components/ui';
+import PageIcon from '@mui/icons-material/CalendarMonthOutlined';
 
 const DAYS = [
   { value: 'MONDAY', label: 'Thứ 2' },
@@ -82,7 +83,7 @@ export default function TeacherSchedule() {
 
   return (
     <Box>
-      <PageHeader
+      <PageHeader icon={<PageIcon />}
         overline="Giáo viên · Lịch dạy"
         title="Thời khóa biểu giảng dạy"
         subtitle={currentSem ? `${currentSem.name} — ${currentSem.academicYearName} · lịch dạy hàng tuần` : 'Lịch dạy hàng tuần'}

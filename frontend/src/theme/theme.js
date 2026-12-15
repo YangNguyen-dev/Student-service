@@ -2,6 +2,8 @@ import { createTheme } from '@mui/material/styles';
 import { TOKENS, FONT_SANS } from './tokens';
 
 const RADIUS = 12;
+/** Bo góc thẻ nội dung (theo mẫu giao diện: thẻ trắng bo tròn lớn, bóng mềm). */
+const CARD_RADIUS = 16;
 
 function buildPalette(mode) {
   const t = TOKENS[mode];
@@ -45,8 +47,8 @@ function buildComponents(mode) {
         root: {
           backgroundColor: t.paper,
           border: `1px solid ${t.border}`,
-          borderRadius: RADIUS,
-          boxShadow: mode === 'dark' ? '0 8px 24px rgba(0,0,0,.18)' : '0 8px 24px rgba(34,66,111,.065)',
+          borderRadius: CARD_RADIUS,
+          boxShadow: mode === 'dark' ? '0 8px 24px rgba(0,0,0,.18)' : '0 6px 22px rgba(34,66,111,.07)',
           transition: 'border-color .18s ease, box-shadow .18s ease, transform .18s ease',
           '&:hover': {
             borderColor: mode === 'dark' ? '#3A4D6B' : '#D2DEEF',
@@ -111,7 +113,7 @@ function buildComponents(mode) {
       },
     },
     MuiTableContainer: {
-      styleOverrides: { root: { borderRadius: RADIUS } },
+      styleOverrides: { root: { borderRadius: CARD_RADIUS } },
     },
     MuiTableCell: {
       styleOverrides: {
@@ -119,10 +121,10 @@ function buildComponents(mode) {
         head: {
           color: t.ink,
           fontWeight: 700,
-          fontSize: '0.82rem',
+          fontSize: '0.85rem',
           letterSpacing: 0,
           textTransform: 'none',
-          backgroundColor: t.subtle,
+          backgroundColor: mode === 'dark' ? t.subtle : '#F5F8FD',
           borderBottom: `1px solid ${t.border}`,
           whiteSpace: 'nowrap',
         },
@@ -177,7 +179,7 @@ function buildComponents(mode) {
     MuiTabs: {
       styleOverrides: {
         root: { minHeight: 40, borderBottom: `1px solid ${t.border}` },
-        indicator: { height: 2, backgroundColor: t.primary },
+        indicator: { height: 3, borderRadius: 3, backgroundColor: t.primary },
       },
     },
     MuiTab: {

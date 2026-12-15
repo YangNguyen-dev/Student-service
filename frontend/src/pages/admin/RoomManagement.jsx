@@ -10,6 +10,7 @@ import { ROOM_TYPES, useToast } from '../../components/featureUtils';
 import { roomService, errMsg } from '../../services/featureServices';
 import { useConfirm } from '../../context/useConfirm';
 import { useTokens } from '../../theme/tokens';
+import PageIcon from '@mui/icons-material/MeetingRoomOutlined';
 
 const EMPTY = { name: '', type: 'NORMAL', capacity: '', building: '', floor: '', description: '' };
 
@@ -18,7 +19,7 @@ export default function RoomManagement() {
   const [tab, setTab] = useState(0);
   return (
     <Box>
-      <PageHeader overline="Quản trị · Phòng học" title="Quản lý phòng học"
+      <PageHeader icon={<PageIcon />} overline="Quản trị · Phòng học" title="Quản lý phòng học"
         subtitle="Danh mục phòng, lịch sử dụng theo tuần và khung giờ các tiết. Phòng đã có lịch sử chỉ có thể ngưng sử dụng, không xóa." />
       <Tabs value={tab} onChange={(_, v) => setTab(v)} sx={{ mb: 2 }}>
         <Tab label="Danh mục phòng" />

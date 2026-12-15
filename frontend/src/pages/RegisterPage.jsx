@@ -10,62 +10,36 @@ import {
   Visibility, VisibilityOff, PersonOutline, LockOutlined,
   EmailOutlined, BadgeOutlined, LightModeOutlined, DarkModeOutlined, ArrowBackRounded,
 } from '@mui/icons-material';
-import { useTokens, FONT_SANS, TOKENS, CHART_COLORS } from '../theme/tokens';
-import { Monogram } from '../components/ui';
+import { useTokens } from '../theme/tokens';
+import { AuthBrandPanel, SchoolBrand } from '../components/AuthBrand';
 
 const ROLES = [
   { value: 'STUDENT', label: 'Học sinh' },
   { value: 'TEACHER', label: 'Giáo viên' },
 ];
 
-/** Cột trái (desktop): nền navy đặc, tên hệ thống, các bước đăng ký và một câu tục ngữ. */
+const STEPS = [
+  'Điền thông tin và chọn vai trò Học sinh hoặc Giáo viên.',
+  'Quản trị viên nhà trường kiểm tra và duyệt đăng ký.',
+  'Sau khi được duyệt, đăng nhập bằng tên đăng nhập đã tạo.',
+];
+
+/** Cột trái (desktop): thương hiệu trường + các bước đăng ký. */
 function BrandPanel() {
-  const t = useTokens();
-  const ink = TOKENS.light.paper;
-  const soft = 'rgba(255,255,255,0.72)';
-  const steps = [
-    'Điền thông tin và chọn vai trò Học sinh hoặc Giáo viên.',
-    'Quản trị viên nhà trường kiểm tra và duyệt đăng ký.',
-    'Sau khi được duyệt, đăng nhập bằng tên đăng nhập đã tạo.',
-  ];
   return (
-    <Box sx={{
-      display: { xs: 'none', md: 'flex' }, flexDirection: 'column', justifyContent: 'space-between',
-      backgroundColor: t.isDark ? t.primarySoft : t.primary, color: ink,
-      px: { md: 6, lg: 8 }, py: 6, position: 'sticky', top: 0, height: '100vh', boxSizing: 'border-box',
-    }}>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-        <Monogram size={40} inverse />
-        <Typography sx={{ fontFamily: FONT_SANS, fontWeight: 700, fontSize: '1.25rem', color: ink }}>
-          Quản lý Học tập
-        </Typography>
+    <AuthBrandPanel heading="Tham gia hệ thống của nhà trường">
+      <Box component="ol" sx={{ listStyle: 'none', m: 0, p: 0 }}>
+        {STEPS.map((s, i) => (
+          <Box component="li" key={s} sx={{ display: 'flex', gap: 1.5, py: 1, alignItems: 'center' }}>
+            <Box sx={{
+              width: 28, height: 28, borderRadius: '50%', flexShrink: 0, display: 'grid', placeItems: 'center',
+              fontWeight: 700, fontSize: '0.85rem', color: '#fff', background: 'linear-gradient(100deg, #3567C4, #2C59AE)',
+            }}>{i + 1}</Box>
+            <Typography variant="body2" sx={{ color: 'inherit', lineHeight: 1.6 }}>{s}</Typography>
+          </Box>
+        ))}
       </Box>
-
-      <Box sx={{ maxWidth: 440 }}>
-        <Typography variant="h4" component="p" sx={{ color: ink, lineHeight: 1.3, mb: 2.5 }}>
-          Tham gia hệ thống của nhà trường
-        </Typography>
-        <Box component="ol" sx={{ listStyle: 'none', m: 0, p: 0 }}>
-          {steps.map((s, i) => (
-            <Box component="li" key={s} sx={{
-              display: 'flex', gap: 2, py: 1.25, borderTop: '1px solid rgba(255,255,255,0.18)',
-            }}>
-              <Typography className="tabular" sx={{ fontFamily: FONT_SANS, fontWeight: 700, color: ink, width: 18, flexShrink: 0 }}>
-                {i + 1}.
-              </Typography>
-              <Typography variant="body2" sx={{ color: soft, lineHeight: 1.65 }}>{s}</Typography>
-            </Box>
-          ))}
-        </Box>
-      </Box>
-
-      <Box component="blockquote" sx={{ m: 0, pl: 2.5, borderLeft: `2px solid ${TOKENS.dark.accent}`, maxWidth: 440 }}>
-        <Typography sx={{ fontFamily: FONT_SANS, fontStyle: 'italic', fontSize: '1.1rem', color: ink, lineHeight: 1.5 }}>
-          “Có công mài sắt, có ngày nên kim.”
-        </Typography>
-        <Typography variant="body2" sx={{ color: soft, mt: 0.75 }}>— Tục ngữ Việt Nam</Typography>
-      </Box>
-    </Box>
+    </AuthBrandPanel>
   );
 }
 
@@ -117,12 +91,12 @@ export default function RegisterPage() {
   return (
     <Box sx={{
       minHeight: '100vh', display: 'grid',
-      gridTemplateColumns: { xs: '1fr', md: '5fr 6fr' }, backgroundColor: t.paper,
+      gridTemplateColumns: { xs: '1fr', md: '5fr 6fr' }, backgroundColor: t.bg,
     }}>
       <BrandPanel />
 
       {/* Cột form */}
-      <Box sx={{ display: 'flex', flexDirection: 'column', backgroundColor: t.paper, minHeight: '100vh' }}>
+      <Box sx={{ display: 'flex', flexDirection: 'column', backgroundColor: t.bg, minHeight: '100vh' }}>
         <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', px: { xs: 2, sm: 3 }, py: 2 }}>
           <Button startIcon={<ArrowBackRounded fontSize="small" />} onClick={() => navigate('/')}
             sx={{ color: t.muted, '&:hover': { color: t.ink, backgroundColor: t.subtle } }}>
@@ -136,13 +110,13 @@ export default function RegisterPage() {
         </Box>
 
         <Box sx={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', px: { xs: 2.5, sm: 4 }, pb: 6 }}>
-          <Box sx={{ width: '100%', maxWidth: 460 }}>
+          <Box sx={{
+            width: '100%', maxWidth: 540, backgroundColor: t.paper, border: `1px solid ${t.border}`, borderRadius: 4,
+            boxShadow: t.isDark ? 'none' : '0 12px 32px rgba(34,66,111,.08)', p: { xs: 2.5, sm: 5 },
+          }}>
             {/* Nhận diện trên mobile */}
-            <Box sx={{ display: { xs: 'flex', md: 'none' }, alignItems: 'center', gap: 1.25, mb: 4 }}>
-              <Monogram size={34} />
-              <Typography sx={{ fontFamily: FONT_SANS, fontWeight: 700, fontSize: '1.1rem', color: t.ink }}>
-                Quản lý Học tập
-              </Typography>
+            <Box sx={{ display: { xs: 'flex', md: 'none' }, mb: 4 }}>
+              <SchoolBrand />
             </Box>
 
             <Box sx={{ mb: 3, pb: 2, borderBottom: `1px solid ${t.border}` }}>

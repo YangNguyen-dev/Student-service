@@ -12,6 +12,7 @@ import { teacherService } from '../../services/teacherService';
 import { useConfirm } from '../../context/useConfirm';
 import { useTokens } from '../../theme/tokens';
 import { RoomCalendarTab } from '../admin/RoomManagement';
+import PageIcon from '@mui/icons-material/MeetingRoomOutlined';
 
 const CHANGE_STATUS = {
   PENDING: { label: 'Chờ duyệt', tone: 'warning' },
@@ -26,7 +27,7 @@ export default function TeacherRooms() {
   const [tab, setTab] = useState(0);
   return (
     <Box>
-      <PageHeader overline="Giáo viên · Phòng học" title="Phòng học"
+      <PageHeader icon={<PageIcon />} overline="Giáo viên · Phòng học" title="Phòng học"
         subtitle="Xem lịch sử dụng phòng, gửi yêu cầu mượn phòng ngoài thời khóa biểu và đề xuất đổi phòng cho tiết bạn dạy. Admin duyệt các yêu cầu." />
       <Tabs value={tab} onChange={(_, v) => setTab(v)} sx={{ mb: 2 }}>
         <Tab label="Lịch phòng" />

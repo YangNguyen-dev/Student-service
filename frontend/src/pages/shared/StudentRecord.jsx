@@ -11,6 +11,7 @@ import { fmtDate, fmtDateTime, useToast } from '../../components/featureUtils';
 import { profileService, openFile, errMsg } from '../../services/featureServices';
 import { useConfirm } from '../../context/useConfirm';
 import { useTokens } from '../../theme/tokens';
+import PageIcon from '@mui/icons-material/BadgeOutlined';
 
 // ===== Định nghĩa trường theo nhóm =====
 const F = (key, label, type = 'text', opts = {}) => ({ key, label, type, ...opts });
@@ -108,7 +109,7 @@ export default function StudentRecord({ studentId = null, overline, hideHeader =
   return (
     <Box>
       {!hideHeader && (
-        <PageHeader overline={overline || 'Hồ sơ học sinh'} title={view.fullName}
+        <PageHeader icon={<PageIcon />} overline={overline || 'Hồ sơ học sinh'} title={view.fullName}
           subtitle={[view.studentCode, view.className && `Lớp ${view.className}`, view.homeroomTeacherName && `GVCN ${view.homeroomTeacherName}`].filter(Boolean).join(' · ')}
           actions={perm.canVerify && (<>
             <Button onClick={() => setReasonState({
