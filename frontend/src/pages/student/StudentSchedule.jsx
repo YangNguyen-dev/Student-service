@@ -5,9 +5,6 @@ import {
   TableHead, TableRow, CircularProgress, Alert, Tooltip, TextField, MenuItem,
   Chip,
 } from '@mui/material';
-import {
-  CalendarMonthRounded, MenuBookRounded, EventAvailableRounded,
-} from '@mui/icons-material';
 import { useTokens } from '../../theme/tokens';
 import { PageHeader } from '../../components/ui';
 
@@ -85,10 +82,6 @@ export default function StudentSchedule() {
     return lessons;
   };
 
-  // Today stats
-  const todaySchedule = schedule.filter(s => s.dayOfWeek === todayValue);
-  const totalSubjects = new Set(schedule.map(s => s.subject).filter(Boolean)).size;
-
   if (loading) return (
     <Box sx={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', p: 8, gap: 2 }}>
       <CircularProgress size={32} />
@@ -98,25 +91,11 @@ export default function StudentSchedule() {
   if (error) return <Alert severity="error">{error}</Alert>;
 
   const currentSem = semesters.find(s => String(s.id) === String(selectedSemester));
-  const monday = new Date();
-  monday.setHours(0, 0, 0, 0);
-  monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
-  const dateLabels = DAYS.map((_, index) => {
-    const date = new Date(monday);
-    date.setDate(monday.getDate() + index);
-    return date.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' });
-  });
   const subtitleParts = [
     classroom?.classroomName && `Lớp ${classroom.classroomName}`,
     classroom?.homeroomTeacher && `GVCN: ${classroom.homeroomTeacher}`,
     currentSem && `${currentSem.name} — Năm học ${currentSem.academicYearName}`,
   ].filter(Boolean);
-
-  const stats = [
-    { label: 'Tiết trong tuần', value: schedule.length, icon: <CalendarMonthRounded />, tone: t.primary, soft: t.primarySoft },
-    { label: 'Môn học', value: totalSubjects, icon: <MenuBookRounded />, tone: t.accent, soft: t.accentSoft },
-    { label: 'Tiết hôm nay', value: todaySchedule.length, icon: <EventAvailableRounded />, tone: t.success, soft: t.successSoft },
-  ];
 
   return (
     <Box>
@@ -137,30 +116,7 @@ export default function StudentSchedule() {
         )}
       />
 
-      <Box sx={{
-        display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(3, minmax(0, 1fr))' },
-        gap: 1.5, mb: 2.5,
-      }}>
-        {stats.map((stat) => (
-          <Card key={stat.label} sx={{
-            p: 2, display: 'flex', alignItems: 'center', gap: 1.5,
-            background: `linear-gradient(120deg, ${t.paper} 60%, ${stat.soft} 160%)`,
-          }}>
-            <Box sx={{
-              width: 42, height: 42, borderRadius: 2, display: 'grid', placeItems: 'center',
-              color: stat.tone, bgcolor: stat.soft, '& .MuiSvgIcon-root': { fontSize: 22 },
-            }}>{stat.icon}</Box>
-            <Box>
-              <Typography variant="caption" sx={{ color: t.muted }}>{stat.label}</Typography>
-              <Typography className="tabular" sx={{ color: t.ink, fontSize: '1.2rem', fontWeight: 700, lineHeight: 1.25 }}>
-                {stat.value}
-              </Typography>
-            </Box>
-          </Card>
-        ))}
-      </Box>
-
-      <Card sx={{ overflow: 'hidden' }}>
+      <Card sx={{ overflow: 'hidden', borderRadius: 2 }}>
         <Box sx={{
           px: { xs: 1.5, sm: 2.5 }, py: 1.75, borderBottom: `1px solid ${t.border}`,
           display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 2, flexWrap: 'wrap',
@@ -177,7 +133,7 @@ export default function StudentSchedule() {
 
         <TableContainer>
           <Table size="small" sx={{
-            tableLayout: 'fixed', minWidth: 640,
+            tableLayout: 'fixed', minWidth: 620,
             '& th, & td': { borderRight: `1px solid ${t.border}`, borderBottomColor: t.border },
             '& th:last-of-type, & td:last-of-type': { borderRight: 0 },
           }}>
@@ -189,43 +145,40 @@ export default function StudentSchedule() {
               </TableRow>
             </TableHead>
             <TableBody>
-              {DAYS.map((day, index) => {
+              {DAYS.map((day) => {
                 const isToday = day.value === todayValue;
                 return (
-                  <TableRow key={day.value} sx={{ '&:last-child td': { borderBottom: 0 } }}>
+                  <TableRow key={day.value} sx={{
+                    '&:last-child td': { borderBottom: 0 },
+                    '&:hover td': { backgroundColor: t.mode === 'dark' ? '#18283f' : '#fafcff' },
+                  }}>
                     <TableCell sx={{
                       color: isToday ? t.primary : t.ink,
                       fontWeight: 700,
                       backgroundColor: isToday ? t.primarySoft : 'transparent',
                     }}>
-                      {day.label} ({dateLabels[index]})
+                      {day.label}
                     </TableCell>
                     {[getLessons(day.value, 1, 5), getLessons(day.value, 6, 10)].map((lessons, sessionIndex) => (
                       <TableCell key={sessionIndex} sx={{
-                        minHeight: 68, py: 1.25, verticalAlign: 'top',
+                        minHeight: 72, py: 1.25, px: { xs: 1.25, sm: 2 }, verticalAlign: 'top',
                         backgroundColor: isToday ? (t.mode === 'dark' ? '#1d304b' : '#f5f8ff') : t.paper,
                       }}>
                         {lessons.length ? lessons.map((lesson) => {
                           const periodLabel = lesson.startPeriod === lesson.endPeriod
                             ? `${lesson.startPeriod}`
                             : `${lesson.startPeriod}-${lesson.endPeriod}`;
-                          const details = [
-                            lesson.teacherName && `GV: ${lesson.teacherName}`,
-                            lesson.roomName && `Phòng ${lesson.roomName}`,
-                          ].filter(Boolean).join(' · ');
                           return (
-                            <Tooltip key={`${lesson.startPeriod}-${lesson.name}`} title={details || lesson.name} arrow>
+                            <Tooltip key={`${lesson.startPeriod}-${lesson.name}`} title={lesson.name} arrow>
                               <Box sx={{ mb: 0.5, '&:last-child': { mb: 0 } }}>
                                 <Typography variant="body2" sx={{
                                   color: t.ink, fontWeight: 500, lineHeight: 1.55,
                                 }}>
-                                  {lesson.name} (Tiết {periodLabel})
+                                  {lesson.name}
                                 </Typography>
-                                {details && (
-                                  <Typography variant="caption" sx={{ color: t.muted, display: 'block' }}>
-                                    {details}
-                                  </Typography>
-                                )}
+                                <Typography variant="caption" sx={{ color: t.muted, display: 'block', mt: 0.15 }}>
+                                  Tiết {periodLabel}
+                                </Typography>
                               </Box>
                             </Tooltip>
                           );

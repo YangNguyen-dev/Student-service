@@ -217,7 +217,6 @@ function StudentDashboard({ user, navigate }) {
     { key: 'WEDNESDAY', label: 'Thứ 4' },
     { key: 'THURSDAY', label: 'Thứ 5' },
     { key: 'FRIDAY', label: 'Thứ 6' },
-    { key: 'SATURDAY', label: 'Thứ 7' },
   ];
   const average = grades.length ? totalAvg : 0;
   const actionCards = [
@@ -291,10 +290,16 @@ function StudentDashboard({ user, navigate }) {
           <Section title="Thời khóa biểu tuần" noPadding actions={
             <Button size="small" endIcon={<ArrowForwardRounded />} onClick={() => navigate('/student/schedule')}>Xem chi tiết</Button>
           }>
-            <Table size="small">
+            <Table size="small" sx={{
+              tableLayout: 'fixed',
+              '& th, & td': { borderRight: `1px solid ${t.border}`, borderBottomColor: t.border },
+              '& th:last-of-type, & td:last-of-type': { borderRight: 0 },
+              '& th': { py: 1.4, color: t.muted, fontWeight: 700, backgroundColor: t.subtle },
+              '& tbody tr:last-of-type td': { borderBottom: 0 },
+            }}>
               <TableHead>
                 <TableRow>
-                  <TableCell sx={{ width: 100 }}>Thứ</TableCell>
+                  <TableCell sx={{ width: 98 }}>Thứ</TableCell>
                   <TableCell>Buổi sáng</TableCell>
                   <TableCell>Buổi chiều</TableCell>
                 </TableRow>
@@ -305,9 +310,9 @@ function StudentDashboard({ user, navigate }) {
                     .sort((a, b) => a.period - b.period);
                   return (
                     <TableRow key={day.key}>
-                      <TableCell sx={{ color: t.primary, fontWeight: 700, whiteSpace: 'nowrap' }}>{day.label}</TableCell>
-                      {[lessons.filter((lesson) => lesson.period <= 3), lessons.filter((lesson) => lesson.period > 3)].map((session, sessionIndex) => (
-                        <TableCell key={sessionIndex} sx={{ py: 1 }}>
+                      <TableCell sx={{ color: t.primary, fontWeight: 700, whiteSpace: 'nowrap', py: 1.25 }}>{day.label}</TableCell>
+                      {[lessons.filter((lesson) => lesson.period <= 5), lessons.filter((lesson) => lesson.period > 5)].map((session, sessionIndex) => (
+                        <TableCell key={sessionIndex} sx={{ py: 1.25, px: 1.5, verticalAlign: 'top' }}>
                         {session.length ? session.map((lesson, index) => (
                           <Typography key={`${lesson.period}-${index}`} variant="body2" sx={{ lineHeight: 1.55 }}>
                             <Box component="span" sx={{ color: t.ink, fontWeight: 500 }}>
