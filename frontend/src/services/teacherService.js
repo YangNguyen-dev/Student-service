@@ -75,8 +75,6 @@ export const teacherService = {
     const res = await api.get('/teacher/semesters');
     return res.data;
   },
-<<<<<<< HEAD
-=======
 
   /** Xem hồ sơ chi tiết một HS (phải dạy/chủ nhiệm lớp đó) */
   async getStudentProfile(studentId) {
@@ -103,5 +101,4 @@ export const teacherService = {
     const res = await api.get('/conducts/teacher/homeroom', { params });
     return res.data;
   },
->>>>>>> code/unittest
 };

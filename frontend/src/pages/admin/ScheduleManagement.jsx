@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { adminService } from '../../services/adminService';
 import {
   Box, Typography, Card, CardContent, Table, TableBody, TableCell, TableContainer,
@@ -67,8 +67,6 @@ export default function ScheduleManagement() {
     { subjectId: CEREMONY_ID, subjectName: 'Chào cờ' },
   ], [subjects]);
 
-<<<<<<< HEAD
-=======
   // Màu vạch phân biệt môn (chỉ dùng cho vạch mảnh bên trái ô)
   const subjectIndex = useMemo(() => {
     const map = {};
@@ -76,7 +74,6 @@ export default function ScheduleManagement() {
     return map;
   }, [subjects]);
 
->>>>>>> code/unittest
   // Filtered classrooms by selected year
   const filteredClassrooms = useMemo(() => {
     if (!selectedYear) return classrooms;
@@ -137,10 +134,7 @@ export default function ScheduleManagement() {
         setTeachers(tchs);
         setSemesters(sems);
         setAcademicYears(years);
-<<<<<<< HEAD
-=======
         roomService.list().then(setRooms).catch(() => {});
->>>>>>> code/unittest
         const currentSem = sems.find(s => s.isCurrent);
         const semId = currentSem?.id || '';
         if (currentSem) setSelectedSemester(currentSem.id);
@@ -195,11 +189,7 @@ export default function ScheduleManagement() {
   const handleSave = async () => {
     setSaving(true);
     try {
-<<<<<<< HEAD
-      const payload = { ...form };
-=======
       const payload = { ...form, roomId: form.roomId || null, roomChangeReason: form.roomChangeReason || null };
->>>>>>> code/unittest
       if (selectedSemester) payload.semesterId = selectedSemester;
       if (payload.subjectId === HOMEROOM_ID) {
         payload.subjectId = null;
@@ -207,10 +197,7 @@ export default function ScheduleManagement() {
       } else if (payload.subjectId === CEREMONY_ID) {
         payload.subjectId = null;
         payload.teacherId = null;
-<<<<<<< HEAD
-=======
         payload.roomId = null; // Chào cờ không cần phòng
->>>>>>> code/unittest
         payload.scheduleType = 'CEREMONY';
       } else {
         payload.scheduleType = null;
@@ -333,65 +320,6 @@ export default function ScheduleManagement() {
   ].filter(Boolean);
 
   return (
-<<<<<<< HEAD
-    <Box sx={{
-      '@keyframes slideUp': { from: { opacity: 0, transform: 'translateY(20px)' }, to: { opacity: 1, transform: 'none' } },
-      animation: 'slideUp 0.5s ease-out',
-    }}>
-      {error && <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError('')}>{error}</Alert>}
-      {success && <Alert severity="success" sx={{ mb: 2 }}>{success}</Alert>}
-
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 2, flexWrap: 'wrap' }}>
-        <Avatar sx={{ width: 52, height: 52, background: 'linear-gradient(135deg, #6C63FF, #9D97FF)', boxShadow: '0 4px 20px rgba(108,99,255,0.3)' }}>
-          <ScheduleRounded sx={{ fontSize: 28 }} />
-        </Avatar>
-        <Box>
-          <Typography variant="h5" sx={{ color: 'text.primary', fontWeight: 800, letterSpacing: '-0.02em' }}>Quản lý thời khóa biểu</Typography>
-          <Typography variant="body2" sx={{ color: 'text.secondary' }}>Xếp lịch và quản lý tiết học</Typography>
-        </Box>
-        <Box sx={{ flex: 1 }} />
-        <FormControl size="small" sx={{ minWidth: 150 }}>
-          <InputLabel>Năm học</InputLabel>
-          <Select value={selectedYear} label="Năm học" onChange={(e) => {
-            setSelectedYear(e.target.value);
-            // Auto-select first class of the filtered year
-            const yearVal = e.target.value;
-            const filtered = yearVal ? classrooms.filter(c => c.academicYearId?.toString() === yearVal.toString()) : classrooms;
-            if (filtered.length > 0) {
-              setSelectedClass(filtered[0].classId);
-              loadSchedules(filtered[0].classId);
-            }
-          }}>
-            <MenuItem value="">Tất cả năm</MenuItem>
-            {academicYears.map(y => <MenuItem key={y.id} value={y.id}>{y.name}</MenuItem>)}
-          </Select>
-        </FormControl>
-        <FormControl size="small" sx={{ minWidth: 160 }}>
-          <InputLabel>Chọn lớp</InputLabel>
-          <Select value={selectedClass} label="Chọn lớp" onChange={(e) => loadSchedules(e.target.value)}>
-            {filteredClassrooms.map(c => (
-              <MenuItem key={c.classId} value={c.classId}>
-                {c.classroomName}{c.academicYearName && !selectedYear ? ` (${c.academicYearName})` : ''}
-              </MenuItem>
-            ))}
-          </Select>
-        </FormControl>
-        {semesters.length > 0 && (
-          <TextField select label="Học kỳ" value={selectedSemester} size="small"
-            onChange={(e) => handleSemesterChange(e.target.value)}
-            sx={{ minWidth: 200 }}>
-            {semesters.map(s => (
-              <MenuItem key={s.id} value={s.id}>
-                {s.name} — {s.academicYearName}{s.isCurrent ? ' ⭐' : ''}
-              </MenuItem>
-            ))}
-          </TextField>
-        )}
-        {!batchMode && !batchDeleteMode ? (
-          <Box sx={{ display: 'flex', gap: 1 }}>
-            <Button variant="contained" startIcon={<TouchAppRounded />} onClick={startBatch}
-              sx={{ background: 'linear-gradient(135deg, #10B981, #34D399)' }}>
-=======
     <Box>
       <PageHeader icon={<PageIcon />}
         overline="Quản trị · Thời gian"
@@ -403,7 +331,6 @@ export default function ScheduleManagement() {
               Công bố TKB
             </Button>
             <Button variant="contained" startIcon={<TouchAppRounded />} onClick={startBatch}>
->>>>>>> code/unittest
               Điền nhanh
             </Button>
             <Button variant="outlined" color="error" startIcon={<DeleteRounded />}

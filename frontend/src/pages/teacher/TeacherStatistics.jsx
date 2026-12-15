@@ -1,12 +1,7 @@
 import { useState, useEffect } from 'react';
 import { teacherService } from '../../services/teacherService';
 import {
-<<<<<<< HEAD
-  Box, Typography, Card, CardContent, Grid, Avatar, CircularProgress, Alert,
-  useTheme, Divider, Chip, TextField, MenuItem,
-=======
   Box, Typography, Grid, CircularProgress, Alert, TextField, MenuItem,
->>>>>>> code/unittest
 } from '@mui/material';
 import {
   PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip,
@@ -174,11 +169,7 @@ export default function TeacherStatistics() {
               else rc[r]++;
             });
             rankByClass.push({ name: cls.classroomName, ...rc });
-<<<<<<< HEAD
-          } catch { }
-=======
           } catch { /* bỏ qua lớp lỗi */ }
->>>>>>> code/unittest
         }
 
         setTeachingTotal(classrooms.length);
@@ -195,11 +186,7 @@ export default function TeacherStatistics() {
           const best = classAvgs.reduce((a, b) => (a['Điểm trung bình'] >= b['Điểm trung bình'] ? a : b));
           if (best['Điểm trung bình'] > 0) setTeachingBestClass(`${best.name} (${best['Điểm trung bình']})`);
         }
-<<<<<<< HEAD
-      } catch { }
-=======
       } catch { /* ignore */ }
->>>>>>> code/unittest
 
     } catch { setError('Không thể tải dữ liệu thống kê'); }
   };
@@ -225,8 +212,6 @@ export default function TeacherStatistics() {
     setLoading(false);
   };
 
-<<<<<<< HEAD
-=======
 
   const axisTick = { fill: t.muted, fontSize: 11 };
   const tooltipStyle = {
@@ -236,7 +221,6 @@ export default function TeacherStatistics() {
   const legendStyle = { fontSize: 12, color: t.muted };
   const gridProps = { strokeDasharray: '2 4', stroke: t.border, strokeWidth: 1, vertical: false };
 
->>>>>>> code/unittest
   if (loading) return (
     <Box sx={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', p: 8, gap: 2 }}>
       <CircularProgress sx={{ color: t.primary }} size={36} thickness={4} />
@@ -269,34 +253,10 @@ export default function TeacherStatistics() {
       {error && <Alert severity="warning" sx={{ mb: 2 }}>{error}</Alert>}
 
       {/* ==================== HOMEROOM SECTION ==================== */}
-<<<<<<< HEAD
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 3, flexWrap: 'wrap' }}>
-        <Avatar sx={{ width: 52, height: 52, background: 'linear-gradient(135deg, #FF6584, #EC4899)', boxShadow: '0 4px 20px rgba(255,101,132,0.3)' }}>
-          <HomeRounded sx={{ fontSize: 28 }} />
-        </Avatar>
-        <Box>
-          <Typography variant="h5" sx={{ color: 'text.primary', fontWeight: 800, letterSpacing: '-0.02em' }}>Thống kê lớp chủ nhiệm</Typography>
-          <Typography variant="body2" sx={{ color: 'text.secondary' }}>Kết quả học tập và xếp loại</Typography>
-        </Box>
-        <Box sx={{ flex: 1 }} />
-        {semesters.length > 0 && (
-          <TextField select label="Học kỳ" value={selectedSemester} size="small"
-            onChange={(e) => handleSemesterChange(e.target.value)}
-            sx={{ minWidth: 200 }}>
-            {semesters.map(s => (
-              <MenuItem key={s.id} value={s.id}>
-                {s.name} — {s.academicYearName}{s.isCurrent ? ' ⭐' : ''}
-              </MenuItem>
-            ))}
-          </TextField>
-        )}
-      </Box>
-=======
       <PartHeading
         title={homeroomClassData?.classroomName ? `Lớp chủ nhiệm ${homeroomClassData.classroomName}` : 'Lớp chủ nhiệm'}
         subtitle="Kết quả học tập và xếp loại học lực"
       />
->>>>>>> code/unittest
 
       {hasHomeroom ? (
         <>

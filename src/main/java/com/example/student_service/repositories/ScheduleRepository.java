@@ -50,9 +50,6 @@ public interface ScheduleRepository extends JpaRepository<Schedule, Long> {
 
     /** Kiểm tra trùng lịch GV theo kỳ */
     Optional<Schedule> findByTeacher_IdAndDayAndPeriodAndSemester_Id(Long teacherId, Day day, Integer period, Long semesterId);
-<<<<<<< HEAD
-}
-=======
 
     // ===== Phòng học =====
 
@@ -70,4 +67,3 @@ public interface ScheduleRepository extends JpaRepository<Schedule, Long> {
 
     boolean existsByRoom_RoomId(Long roomId);
 }
->>>>>>> code/unittest

@@ -2,12 +2,6 @@ package com.example.student_service.services.admin;
 
 import com.example.student_service.dtos.request.SemesterRequest;
 import com.example.student_service.entities.AcademicYear;
-<<<<<<< HEAD
-import com.example.student_service.entities.Semester;
-import com.example.student_service.exception.ApiException;
-import com.example.student_service.exception.ErrorCode;
-import com.example.student_service.repositories.*;
-=======
 import com.example.student_service.entities.Role;
 import com.example.student_service.entities.Semester;
 import com.example.student_service.entities.Student;
@@ -18,20 +12,12 @@ import com.example.student_service.exception.ApiException;
 import com.example.student_service.exception.ErrorCode;
 import com.example.student_service.repositories.*;
 import com.example.student_service.services.notification.NotificationServiceImp;
->>>>>>> code/unittest
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-<<<<<<< HEAD
-import java.util.Optional;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-=======
 import java.util.ArrayList;
 import java.util.Optional;
 
@@ -39,7 +25,6 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
->>>>>>> code/unittest
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -56,11 +41,6 @@ class AdminServiceTest {
     @Mock SemesterRepository semesterRepository;
     @Mock org.springframework.security.crypto.password.PasswordEncoder passwordEncoder;
     @Mock GradeRepository gradeRepository;
-<<<<<<< HEAD
-
-    @InjectMocks AdminService adminService;
-
-=======
     @Mock RoleRepository roleRepository;
     @Mock NotificationServiceImp notificationService;
     @Mock NotificationRepository notificationRepository;
@@ -74,7 +54,6 @@ class AdminServiceTest {
 
     // ===== Học kỳ =====
 
->>>>>>> code/unittest
     @Test
     void updateSemesterRejectsDuplicateNameInAcademicYear() {
         Semester current = Semester.builder().id(1L).build();
@@ -83,11 +62,7 @@ class AdminServiceTest {
         when(academicYearRepository.findById(10L)).thenReturn(Optional.of(AcademicYear.builder().id(10L).build()));
         when(semesterRepository.findByNameAndAcademicYear_Id("Semester 1", 10L))
                 .thenReturn(Optional.of(duplicate));
-<<<<<<< HEAD
-        SemesterRequest request = new SemesterRequest("Semester 1", 10L, null, null);
-=======
         SemesterRequest request = new SemesterRequest("Semester 1", 10L, null, null, null);
->>>>>>> code/unittest
 
         ApiException exception = assertThrows(
                 ApiException.class, () -> adminService.updateSemester(1L, request));
@@ -104,19 +79,13 @@ class AdminServiceTest {
         when(semesterRepository.findByNameAndAcademicYear_Id("Semester 1", 10L))
                 .thenReturn(Optional.of(current));
         when(semesterRepository.save(current)).thenReturn(current);
-<<<<<<< HEAD
-        SemesterRequest request = new SemesterRequest("Semester 1", 10L, null, null);
-=======
         SemesterRequest request = new SemesterRequest("Semester 1", 10L, null, null, null);
->>>>>>> code/unittest
 
         Semester updated = adminService.updateSemester(1L, request);
 
         assertSame(current, updated);
         verify(semesterRepository).save(current);
     }
-<<<<<<< HEAD
-=======
 
     @Test
     void createSemesterTreatsBlankDatesAsEmpty() {
@@ -202,5 +171,4 @@ class AdminServiceTest {
         user.getUserRoles().add(UserRole.builder().user(user).role(Role.builder().name(roleName).build()).build());
         return user;
     }
->>>>>>> code/unittest
 }

@@ -1,21 +1,10 @@
 import { useState, useEffect } from 'react';
 import { adminService } from '../../services/adminService';
 import {
-<<<<<<< HEAD
-  Box, Typography, Card, CardContent, Avatar, CircularProgress, Alert,
-  useTheme, FormControl, InputLabel, Select, MenuItem,
-} from '@mui/material';
-import {
-  PeopleRounded, SchoolRounded, PersonRounded, ClassRounded, BookRounded,
-  TrendingUpRounded, ScheduleRounded, FilterListRounded,
-} from '@mui/icons-material';
-import {
-=======
   Box, Typography, Grid, CircularProgress, Alert,
   FormControl, InputLabel, Select, MenuItem,
 } from '@mui/material';
 import {
->>>>>>> code/unittest
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip,
   ResponsiveContainer, Legend,
 } from 'recharts';
@@ -118,39 +107,6 @@ export default function AdminStatistics() {
       </Grid>
 
       {/* Bar Chart - Số HS theo lớp */}
-<<<<<<< HEAD
-      <Card>
-        <CardContent>
-          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2, flexWrap: 'wrap', gap: 1 }}>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-              <ScheduleRounded sx={{ color: '#6C63FF' }} />
-              <Typography variant="h6" sx={{ color: 'text.primary', fontWeight: 600 }}>Số học sinh theo lớp</Typography>
-            </Box>
-            <FormControl size="small" sx={{ minWidth: 150 }}>
-              <InputLabel>Năm học</InputLabel>
-              <Select value={selectedYearId} onChange={(e) => handleYearFilter(e.target.value)} label="Năm học">
-                <MenuItem value="">Tất cả</MenuItem>
-                {academicYears.map((y) => <MenuItem key={y.id} value={y.id}>{y.name}</MenuItem>)}
-              </Select>
-            </FormControl>
-          </Box>
-          {classStudentData.length > 0 ? (
-            <ResponsiveContainer width="100%" height={320}>
-              <BarChart data={classStudentData} margin={{ top: 5, right: 20, left: 0, bottom: 5 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke={isDark ? '#334155' : '#E2E8F0'} />
-                <XAxis dataKey="name" tick={{ fill: isDark ? '#94A3B8' : '#64748B', fontSize: 12 }} />
-                <YAxis tick={{ fill: isDark ? '#94A3B8' : '#64748B', fontSize: 12 }} />
-                <Tooltip contentStyle={{ background: isDark ? '#1E293B' : '#fff', border: 'none', borderRadius: 8 }} />
-                <Bar dataKey="Số HS" fill="#6C63FF" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="Sức chứa" fill={isDark ? '#475569' : '#CBD5E1'} radius={[4, 4, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          ) : (
-            <Typography variant="body2" sx={{ color: 'text.secondary', textAlign: 'center', py: 4 }}>Chưa có dữ liệu lớp học</Typography>
-          )}
-        </CardContent>
-      </Card>
-=======
       <Section
         title="Số học sinh theo lớp"
         subtitle={`Sĩ số hiện tại so với sức chứa · ${selectedYear ? `Năm học ${selectedYear.name}` : 'Tất cả năm học'}`}
@@ -181,7 +137,6 @@ export default function AdminStatistics() {
           <EmptyState title="Chưa có dữ liệu lớp học" />
         )}
       </Section>
->>>>>>> code/unittest
     </Box>
   );
 }

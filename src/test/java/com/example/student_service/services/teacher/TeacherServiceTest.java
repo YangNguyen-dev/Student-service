@@ -1,36 +1,22 @@
 package com.example.student_service.services.teacher;
 
-<<<<<<< HEAD
-import com.example.student_service.entities.Teacher;
-=======
 import com.example.student_service.entities.*;
->>>>>>> code/unittest
 import com.example.student_service.exception.ApiException;
 import com.example.student_service.exception.ErrorCode;
 import com.example.student_service.repositories.*;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-<<<<<<< HEAD
-=======
 import org.mockito.ArgumentCaptor;
->>>>>>> code/unittest
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-<<<<<<< HEAD
-import java.util.Optional;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-=======
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
->>>>>>> code/unittest
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -46,8 +32,6 @@ class TeacherServiceTest {
 
     @InjectMocks TeacherService teacherService;
 
-<<<<<<< HEAD
-=======
     private final Subject math = Subject.builder().subjectId(1L).subjectname("Toán").build();
     private final Classroom class10A1 = Classroom.builder().classId(10L).classroomName("10A1").build();
 
@@ -64,23 +48,16 @@ class TeacherServiceTest {
                 .oralScore(oral).quiz15Score(q15).midtermScore(mid).finalScore(fin).build();
     }
 
->>>>>>> code/unittest
     @Test
     void inputGradesRejectsTeacherWithoutSubject() {
         when(teacherRepository.findByUser_UserId(1L)).thenReturn(Optional.of(Teacher.builder().build()));
 
         ApiException exception = assertThrows(
-<<<<<<< HEAD
-                ApiException.class, () -> teacherService.inputGrades(1L, 2L, 3L, java.util.List.of()));
-=======
                 ApiException.class, () -> teacherService.inputGrades(1L, 2L, 3L, List.of()));
->>>>>>> code/unittest
 
         assertEquals(ErrorCode.SUBJECT_NOT_FOUND, exception.getErrorCode());
         verifyNoInteractions(classroomRepository, studentRepository, gradeRepository, semesterRepository);
     }
-<<<<<<< HEAD
-=======
 
     @Test
     void inputGradesRejectsClassTheTeacherDoesNotTeach() {
@@ -192,5 +169,4 @@ class TeacherServiceTest {
 
         assertEquals(ErrorCode.NOT_TEACHING_CLASS, ex.getErrorCode());
     }
->>>>>>> code/unittest
 }

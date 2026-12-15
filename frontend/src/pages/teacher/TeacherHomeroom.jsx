@@ -3,15 +3,9 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { teacherService } from '../../services/teacherService';
 import { leaveService } from '../../services/featureServices';
 import {
-<<<<<<< HEAD
-  Box, Typography, Card, CardContent, Table, TableBody, TableCell, TableContainer,
-  TableHead, TableRow, CircularProgress, Alert, Avatar, Chip, Grid, Collapse,
-  IconButton, Tooltip, useTheme, TextField, MenuItem,
-=======
   Box, Typography, Card, Table, TableBody, TableCell, TableContainer,
   TableHead, TableRow, CircularProgress, Alert, Collapse, Button,
   IconButton, TextField, MenuItem, Tabs, Tab, InputAdornment, Tooltip,
->>>>>>> code/unittest
 } from '@mui/material';
 import {
   KeyboardArrowDownRounded, GroupsRounded, StarRounded, EmojiEventsRounded, VerifiedRounded,
@@ -53,14 +47,6 @@ export default function TeacherHomeroom() {
   const [expandedId, setExpandedId] = useState(null);
   const [semesters, setSemesters] = useState([]);
   const [selectedSemester, setSelectedSemester] = useState('');
-<<<<<<< HEAD
-
-  const loadGrades = async (semId) => {
-    try {
-      const grs = await teacherService.getHomeroomGrades(semId || undefined);
-      setGrades(grs);
-    } catch { /* ignore */ }
-=======
   const [query, setQuery] = useState('');
 
   const loadSemesterData = async (semId) => {
@@ -70,7 +56,6 @@ export default function TeacherHomeroom() {
     ]);
     setGrades(grs || []);
     setConducts(cds || []);
->>>>>>> code/unittest
   };
 
   useEffect(() => {
@@ -82,11 +67,7 @@ export default function TeacherHomeroom() {
           teacherService.getSemesters(),
         ]);
         setSemesters(sems);
-<<<<<<< HEAD
-        const current = sems.find(s => s.isCurrent);
-=======
         const current = sems.find((s) => s.isCurrent);
->>>>>>> code/unittest
         if (current) setSelectedSemester(current.id);
 
         const teacherName = profile.fullName || profile.username;
@@ -96,11 +77,7 @@ export default function TeacherHomeroom() {
           setHomeroomClass(found);
           const [sts] = await Promise.all([
             teacherService.getStudentsByClass(found.classId),
-<<<<<<< HEAD
-            teacherService.getHomeroomGrades(current?.id || undefined),
-=======
             loadSemesterData(current?.id),
->>>>>>> code/unittest
           ]);
           setStudents(sts);
           leaveService.reviewQueue('PENDING').then((l) => setPendingLeaves(l.length)).catch(() => setPendingLeaves(null));
@@ -117,17 +94,6 @@ export default function TeacherHomeroom() {
 
   const handleSemesterChange = async (semId) => {
     setSelectedSemester(semId);
-<<<<<<< HEAD
-    await loadGrades(semId);
-  };
-
-  // Group grades by studentId
-  const gradesByStudent = {};
-  grades.forEach((g) => {
-    if (!gradesByStudent[g.studentId]) gradesByStudent[g.studentId] = [];
-    gradesByStudent[g.studentId].push(g);
-  });
-=======
     await loadSemesterData(semId);
   };
   const setView = (v) => {
@@ -135,7 +101,6 @@ export default function TeacherHomeroom() {
     next.set('view', v);
     setParams(next, { replace: true });
   };
->>>>>>> code/unittest
 
   // ── Tổng hợp theo học sinh ──
   const rows = useMemo(() => {
@@ -186,33 +151,6 @@ export default function TeacherHomeroom() {
 
       {error && <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError('')}>{error}</Alert>}
 
-<<<<<<< HEAD
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 3, flexWrap: 'wrap' }}>
-        <Avatar sx={{ width: 52, height: 52, background: 'linear-gradient(135deg, #FF6584, #FF8FA3)', boxShadow: '0 4px 20px rgba(255,101,132,0.3)' }}>
-          <HomeRounded sx={{ fontSize: 28 }} />
-        </Avatar>
-        <Box>
-          <Typography variant="h5" sx={{ color: 'text.primary', fontWeight: 800, letterSpacing: '-0.02em' }}>Lớp chủ nhiệm</Typography>
-          <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-            {homeroomClass ? homeroomClass.classroomName : 'Không có'}
-          </Typography>
-        </Box>
-        <Box sx={{ flex: 1 }} />
-        {semesters.length > 0 && !noHomeroom && (
-          <TextField select label="Học kỳ" value={selectedSemester} size="small"
-            onChange={(e) => handleSemesterChange(e.target.value)}
-            sx={{ minWidth: 200 }}>
-            {semesters.map(s => (
-              <MenuItem key={s.id} value={s.id}>
-                {s.name} — {s.academicYearName}{s.isCurrent ? ' ⭐' : ''}
-              </MenuItem>
-            ))}
-          </TextField>
-        )}
-      </Box>
-
-=======
->>>>>>> code/unittest
       {noHomeroom ? (
         <Card>
           <EmptyState title="Bạn đang không chủ nhiệm lớp nào" hint="Hiện tại bạn chưa được phân công làm giáo viên chủ nhiệm." />

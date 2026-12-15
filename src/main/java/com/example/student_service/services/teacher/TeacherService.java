@@ -189,15 +189,12 @@ public class TeacherService implements TeacherServiceImp {
                     .orElseThrow(() -> new ApiException(ErrorCode.NO_CURRENT_SEMESTER));
         }
 
-<<<<<<< HEAD
-=======
         // Chặn nhập điểm nếu đã qua ngày khóa sổ
         if (semester.getGradeLockDate() != null
                 && !java.time.LocalDate.now().isBefore(semester.getGradeLockDate())) {
             throw new ApiException(ErrorCode.GRADE_BOOK_LOCKED);
         }
 
->>>>>>> code/unittest
         for (Grade gradeInput : grades) {
             Student student = studentRepository.findById(gradeInput.getStudent().getId())
                     .orElseThrow(() -> new ApiException(ErrorCode.STUDENT_NOT_FOUND));
@@ -225,10 +222,6 @@ public class TeacherService implements TeacherServiceImp {
         }
     }
 
-<<<<<<< HEAD
-    /** GVCN xem tất cả điểm của học sinh trong lớp chủ nhiệm theo kỳ */
-    @Override
-=======
     /** Xem hồ sơ của một học sinh — phải dạy hoặc chủ nhiệm lớp của HS đó */
     @Override
     public Student getStudentProfile(Long teacherUserId, Long studentId) {
@@ -261,7 +254,6 @@ public class TeacherService implements TeacherServiceImp {
 
     /** GVCN xem tất cả điểm của học sinh trong lớp chủ nhiệm theo kỳ */
     @Override
->>>>>>> code/unittest
     public List<Grade> getHomeroomGrades(Long userId, Long semesterId) {
         Teacher teacher = getTeacher(userId);
         Classroom homeroom = teacher.getClassroom();

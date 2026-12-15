@@ -69,13 +69,8 @@ public class AuthenticationService implements AuthenticationServiceImp {
         if (sameEmail != null && !isRejected(sameEmail))
             throw new ApiException(ErrorCode.EMAIL_EXISTS);
 
-<<<<<<< HEAD
-        // Public registration can only create student accounts.
-        Roles roleName = Roles.STUDENT;
-=======
         // Đăng ký công khai chỉ cho phép STUDENT hoặc TEACHER (ADMIN không bao giờ).
         Roles requested = Roles.STUDENT;
->>>>>>> code/unittest
         if (request.getRole() != null && !request.getRole().isBlank()) {
             try {
                 requested = Roles.valueOf(request.getRole().toUpperCase());
@@ -83,21 +78,6 @@ public class AuthenticationService implements AuthenticationServiceImp {
                 throw new ApiException(ErrorCode.INVALID_ROLE);
             }
         }
-<<<<<<< HEAD
-        if (roleName != Roles.STUDENT) {
-            throw new ApiException(ErrorCode.INVALID_ROLE);
-        }
-        final Roles finalRoleName = roleName;
-
-        User user = mapper.toUser(request);
-        user.setPasswordHash(passwordEncoder.encode(request.getPassword()));
-
-        // Tìm hoặc tạo mới Role trong DB
-        Role assignedRole = roleRepository.findByName(finalRoleName)
-                .orElseGet(() -> roleRepository.save(
-                        Role.builder().name(finalRoleName).build()
-                ));
-=======
         if (requested != Roles.STUDENT && requested != Roles.TEACHER) {
             throw new ApiException(ErrorCode.INVALID_ROLE);
         }
@@ -105,7 +85,6 @@ public class AuthenticationService implements AuthenticationServiceImp {
         // Giải phóng username/email của đăng ký bị từ chối trước đó
         if (sameUsername != null) removeRejectedRegistration(sameUsername);
         if (sameEmail != null && sameEmail != sameUsername) removeRejectedRegistration(sameEmail);
->>>>>>> code/unittest
 
         User user = mapper.toUser(request);
         user.setPasswordHash(passwordEncoder.encode(request.getPassword()));

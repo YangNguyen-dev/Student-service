@@ -12,11 +12,7 @@ public enum ErrorCode {
     USER_EXISTS(1001, "User already exists"),
     USER_NOT_FOUND(1002, "User not found"),
     INVALID_PASSWORD(1003, "Mật khẩu hiện tại không đúng"),
-<<<<<<< HEAD
-    INVALID_ROLE(1004, "Public registration only supports the STUDENT role"),
-=======
     INVALID_ROLE(1004, "Chỉ được đăng ký với vai trò Học sinh hoặc Giáo viên"),
->>>>>>> code/unittest
     STUDENT_NOT_FOUND(1005, "Student not found"),
     TEACHER_NOT_FOUND(1006, "Teacher not found"),
     CLASSROOM_NOT_FOUND(1007, "Classroom not found"),
@@ -34,8 +30,6 @@ public enum ErrorCode {
     SEMESTER_NOT_FOUND(1019, "Không tìm thấy học kỳ"),
     SEMESTER_EXISTS(1020, "Học kỳ đã tồn tại trong năm học này"),
     NO_CURRENT_SEMESTER(1021, "Chưa có học kỳ nào được kích hoạt"),
-<<<<<<< HEAD
-=======
     NOTIFICATION_NOT_FOUND(1022, "Không tìm thấy thông báo"),
     ACCOUNT_BANNED(1023, "Tài khoản của bạn đã bị khóa"),
     ACCOUNT_NOT_APPROVED(1024, "Tài khoản đang chờ duyệt hoặc đã bị từ chối"),
@@ -86,7 +80,6 @@ public enum ErrorCode {
     AUDIENCE_NOT_ALLOWED(1073, "Bạn chỉ được gửi cho lớp chủ nhiệm hoặc lớp được phân công"),
     SCHEDULE_TIME_INVALID(1074, "Thời điểm gửi phải ở tương lai"),
     REMINDER_NOT_FOUND(1075, "Không tìm thấy lịch nhắc"),
->>>>>>> code/unittest
     ;
     int code;
     String message;

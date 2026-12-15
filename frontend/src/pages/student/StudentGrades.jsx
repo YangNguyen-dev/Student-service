@@ -1,14 +1,8 @@
 import { useState, useEffect } from 'react';
 import { studentService } from '../../services/studentService';
 import {
-<<<<<<< HEAD
-  Box, Typography, Card, CardContent, Table, TableBody, TableCell, TableContainer,
-  TableHead, TableRow, CircularProgress, Alert, Avatar, Chip, Grid,
-  useTheme, LinearProgress, Tooltip, TextField, MenuItem,
-=======
   Box, Typography, Card, Table, TableBody, TableCell, TableContainer,
   TableHead, TableRow, CircularProgress, Alert, Tooltip, TextField, MenuItem,
->>>>>>> code/unittest
 } from '@mui/material';
 import { useTokens, gradeColor, FONT_SANS } from '../../theme/tokens';
 import { classifyGrade, CLASSIFICATIONS } from '../../constants';
@@ -37,36 +31,23 @@ export default function StudentGrades() {
   const [error, setError] = useState('');
   const [semesters, setSemesters] = useState([]);
   const [selectedSemester, setSelectedSemester] = useState('');
-<<<<<<< HEAD
-=======
   const [conduct, setConduct] = useState(null);
->>>>>>> code/unittest
 
   useEffect(() => {
     (async () => {
       try {
-<<<<<<< HEAD
-        const [g, sems] = await Promise.all([
-          studentService.getGrades(),
-          studentService.getSemesters(),
-=======
         const [g, sems, conductRows] = await Promise.all([
           studentService.getGrades(),
           studentService.getSemesters(),
           studentService.getMyConduct(),
->>>>>>> code/unittest
         ]);
         setGrades(g);
         setSemesters(sems);
         // Pre-select current semester
         const current = sems.find(s => s.isCurrent);
-<<<<<<< HEAD
-        if (current) setSelectedSemester(current.id);
-=======
         const semesterId = current?.id || '';
         setSelectedSemester(semesterId);
         setConduct(conductRows.find((c) => !semesterId || String(c.semesterId) === String(semesterId)) || null);
->>>>>>> code/unittest
       }
       catch { setError('Không thể tải bảng điểm'); }
       finally { setLoading(false); }
@@ -76,32 +57,6 @@ export default function StudentGrades() {
   const handleSemesterChange = async (semId) => {
     setSelectedSemester(semId);
     try {
-<<<<<<< HEAD
-      setGrades(await studentService.getGrades(semId || undefined));
-    } catch { setError('Không thể tải bảng điểm'); }
-  };
-
-  const getGradeColor = (score) => {
-    if (score >= 8) return '#10B981';
-    if (score >= 6.5) return '#6C63FF';
-    if (score >= 5) return '#F59E0B';
-    return '#EF4444';
-  };
-
-  const getGradeLabel = (score) => {
-    if (score >= 8) return 'Giỏi';
-    if (score >= 6.5) return 'Khá';
-    if (score >= 5) return 'Trung Bình';
-    return 'Yếu';
-  };
-
-  const getGradeEmoji = (score) => {
-    if (score >= 9) return '🏆';
-    if (score >= 8) return '⭐';
-    if (score >= 6.5) return '👍';
-    if (score >= 5) return '📝';
-    return '📚';
-=======
       const [nextGrades, conductRows] = await Promise.all([
         studentService.getGrades(semId || undefined),
         studentService.getMyConduct(semId || undefined),
@@ -109,7 +64,6 @@ export default function StudentGrades() {
       setGrades(nextGrades);
       setConduct(conductRows[0] || null);
     } catch { setError('Không thể tải bảng điểm'); }
->>>>>>> code/unittest
   };
 
   // Stats
@@ -137,41 +91,6 @@ export default function StudentGrades() {
   const ruled = { borderRight: `1px solid ${t.border}`, '&:last-of-type': { borderRight: 0 } };
 
   return (
-<<<<<<< HEAD
-    <Box sx={{
-      animation: 'fadeIn 0.5s ease-out',
-      '@keyframes fadeIn': { from: { opacity: 0, transform: 'translateY(12px)' }, to: { opacity: 1, transform: 'none' } },
-      '@keyframes slideUp': { from: { opacity: 0, transform: 'translateY(20px)' }, to: { opacity: 1, transform: 'none' } },
-      '@keyframes pulse': { '0%,100%': { opacity: 1 }, '50%': { opacity: 0.5 } },
-      '@keyframes shimmer': { from: { backgroundPosition: '-200% 0' }, to: { backgroundPosition: '200% 0' } },
-    }}>
-      {/* Header */}
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 3, flexWrap: 'wrap' }}>
-        <Avatar sx={{
-          width: 52, height: 52,
-          background: 'linear-gradient(135deg, #6C63FF, #FF6584)',
-          boxShadow: '0 4px 20px rgba(108,99,255,0.3)',
-          animation: 'slideUp 0.4s ease-out',
-        }}>
-          <GradeRounded sx={{ fontSize: 28 }} />
-        </Avatar>
-        <Box>
-          <Typography variant="h5" sx={{ color: 'text.primary', fontWeight: 800, letterSpacing: '-0.02em' }}>
-            Bảng điểm
-          </Typography>
-          <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-            Kết quả học tập • {grades.length} môn học
-          </Typography>
-        </Box>
-        <Box sx={{ flex: 1 }} />
-        {semesters.length > 0 && (
-          <TextField select label="Học kỳ" value={selectedSemester} size="small"
-            onChange={(e) => handleSemesterChange(e.target.value)}
-            sx={{ minWidth: 200 }}>
-            {semesters.map(s => (
-              <MenuItem key={s.id} value={s.id}>
-                {s.name} — {s.academicYearName}{s.isCurrent ? ' ⭐' : ''}
-=======
     <Box>
       <PageHeader icon={<PageIcon />}
         overline="Học sinh · Kết quả học tập"
@@ -184,16 +103,11 @@ export default function StudentGrades() {
             {semesters.map(s => (
               <MenuItem key={s.id} value={s.id}>
                 {s.name} — {s.academicYearName}{s.isCurrent ? ' (hiện tại)' : ''}
->>>>>>> code/unittest
               </MenuItem>
             ))}
           </TextField>
         )}
-<<<<<<< HEAD
-      </Box>
-=======
       />
->>>>>>> code/unittest
 
       {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
 

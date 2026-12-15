@@ -263,11 +263,7 @@ public class AdminController {
             @RequestParam(required = false) Long semesterId) {
         if (semesterId != null) {
             return adminService.getSchedulesByClassAndSemester(classId, semesterId).stream()
-<<<<<<< HEAD
-                    .map(userMapper::toScheduleResponse)
-=======
                     .map(this::toScheduleWithWarnings)
->>>>>>> code/unittest
                     .collect(Collectors.toList());
         }
         return adminService.getSchedulesByClass(classId).stream()

@@ -46,8 +46,6 @@ public class AdminService implements AdminServiceImp {
     SemesterRepository semesterRepository;
     PasswordEncoder passwordEncoder;
     GradeRepository gradeRepository;
-<<<<<<< HEAD
-=======
     RoleRepository roleRepository;
     NotificationServiceImp notificationService;
     NotificationRepository notificationRepository;
@@ -61,7 +59,6 @@ public class AdminService implements AdminServiceImp {
     private static LocalDate parseDate(String value) {
         return value != null && !value.isBlank() ? LocalDate.parse(value.trim()) : null;
     }
->>>>>>> code/unittest
 
     // ===== Quản lý người dùng =====
 
@@ -492,9 +489,6 @@ public class AdminService implements AdminServiceImp {
         schedule.setTeacher(teacher);
         schedule.setScheduleType(request.getScheduleType());
         schedule.setSemester(semester);
-<<<<<<< HEAD
-        return scheduleRepository.save(schedule);
-=======
 
         // Phòng học (tùy chọn): chặn phòng ngưng sử dụng / trùng phòng
         Room room = request.getRoomId() == null ? null : roomAvailabilityService.requireRoom(request.getRoomId());
@@ -504,7 +498,6 @@ public class AdminService implements AdminServiceImp {
         scheduleRoomService.recordHistory(saved, null, room, TimetableRoomHistory.Source.ASSIGN, null);
         timetableEventService.created(saved);
         return saved;
->>>>>>> code/unittest
     }
 
     @Override
@@ -560,9 +553,6 @@ public class AdminService implements AdminServiceImp {
         schedule.setTeacher(teacher);
         schedule.setScheduleType(request.getScheduleType());
         schedule.setSemester(semester);
-<<<<<<< HEAD
-        return scheduleRepository.save(schedule);
-=======
 
         // Phòng: đổi phòng đã có cần lý do; giữ nguyên phòng thì vẫn kiểm tra trùng ở vị trí tiết mới
         Room newRoom = request.getRoomId() == null ? null : roomAvailabilityService.requireRoom(request.getRoomId());
@@ -582,7 +572,6 @@ public class AdminService implements AdminServiceImp {
         }
         timetableEventService.updated(before, saved);
         return saved;
->>>>>>> code/unittest
     }
 
     @Override
@@ -727,163 +716,6 @@ public class AdminService implements AdminServiceImp {
         semester.setStartDate(parseDate(request.getStartDate()));
         semester.setEndDate(parseDate(request.getEndDate()));
         semester.setGradeLockDate(parseDate(request.getGradeLockDate()));
-        return semesterRepository.save(semester);
-    }
-
-    @Override
-    @Transactional
-    public void deleteSemester(Long id) {
-        if (!semesterRepository.existsById(id)) {
-            throw new ApiException(ErrorCode.SEMESTER_NOT_FOUND);
-        }
-        semesterRepository.deleteById(id);
-    }
-
-    @Override
-    @Transactional
-    public Semester setCurrentSemester(Long id) {
-        Semester semester = getSemesterById(id);
-        semesterRepository.clearAllCurrent();
-        semester.setIsCurrent(true);
-        return semesterRepository.save(semester);
-    }
-
-    @Override
-    public Semester getCurrentSemester() {
-        return semesterRepository.findByIsCurrentTrue()
-                .orElseThrow(() -> new ApiException(ErrorCode.NO_CURRENT_SEMESTER));
-    }
-
-    // ===== Quản lý năm học =====
-
-    @Override
-    public List<AcademicYear> getAllAcademicYears() {
-        return academicYearRepository.findAll();
-    }
-
-    @Override
-    public AcademicYear getAcademicYearById(Long id) {
-        return academicYearRepository.findById(id)
-                .orElseThrow(() -> new ApiException(ErrorCode.ACADEMIC_YEAR_NOT_FOUND));
-    }
-
-    @Override
-    @Transactional
-    public AcademicYear createAcademicYear(AcademicYearRequest request) {
-        if (academicYearRepository.findByName(request.getName()).isPresent()) {
-            throw new ApiException(ErrorCode.ACADEMIC_YEAR_EXISTS);
-        }
-        LocalDate startDate = request.getStartDate() != null ? LocalDate.parse(request.getStartDate()) : null;
-        LocalDate endDate = request.getEndDate() != null ? LocalDate.parse(request.getEndDate()) : null;
-
-        AcademicYear ay = AcademicYear.builder()
-                .name(request.getName())
-                .startDate(startDate)
-                .endDate(endDate)
-                .build();
-        ay = academicYearRepository.save(ay);
-
-        // Tự động tạo 2 học kỳ cho năm học mới
-        // HK1: từ ngày bắt đầu năm → 15/01 năm sau
-        // HK2: từ 16/01 năm sau → ngày kết thúc năm
-        LocalDate sem1Start = startDate;
-        LocalDate sem1End = startDate != null ? LocalDate.of(startDate.getYear() + 1, 1, 15) : null;
-        LocalDate sem2Start = sem1End != null ? sem1End.plusDays(1) : null;
-        LocalDate sem2End = endDate;
-
-        Semester sem1 = Semester.builder()
-                .name("Học kỳ 1")
-                .academicYear(ay)
-                .startDate(sem1Start)
-                .endDate(sem1End)
-                .isCurrent(false)
-                .build();
-        semesterRepository.save(sem1);
-
-        Semester sem2 = Semester.builder()
-                .name("Học kỳ 2")
-                .academicYear(ay)
-                .startDate(sem2Start)
-                .endDate(sem2End)
-                .isCurrent(false)
-                .build();
-        semesterRepository.save(sem2);
-
-        return ay;
-    }
-
-    @Override
-    @Transactional
-    public AcademicYear updateAcademicYear(Long id, AcademicYearRequest request) {
-        AcademicYear ay = getAcademicYearById(id);
-        ay.setName(request.getName());
-        ay.setStartDate(request.getStartDate() != null ? LocalDate.parse(request.getStartDate()) : null);
-        ay.setEndDate(request.getEndDate() != null ? LocalDate.parse(request.getEndDate()) : null);
-        return academicYearRepository.save(ay);
-    }
-
-    @Override
-    @Transactional
-    public void deleteAcademicYear(Long id) {
-        if (!academicYearRepository.existsById(id)) {
-            throw new ApiException(ErrorCode.ACADEMIC_YEAR_NOT_FOUND);
-        }
-        academicYearRepository.deleteById(id);
-    }
-
-    // ===== Quản lý học kỳ =====
-
-    @Override
-    public List<Semester> getAllSemesters() {
-        return semesterRepository.findAll();
-    }
-
-    @Override
-    public List<Semester> getSemestersByYear(Long academicYearId) {
-        return semesterRepository.findByAcademicYear_Id(academicYearId);
-    }
-
-    @Override
-    public Semester getSemesterById(Long id) {
-        return semesterRepository.findById(id)
-                .orElseThrow(() -> new ApiException(ErrorCode.SEMESTER_NOT_FOUND));
-    }
-
-    @Override
-    @Transactional
-    public Semester createSemester(SemesterRequest request) {
-        AcademicYear ay = getAcademicYearById(request.getAcademicYearId());
-        if (semesterRepository.findByNameAndAcademicYear_Id(request.getName(), request.getAcademicYearId()).isPresent()) {
-            throw new ApiException(ErrorCode.SEMESTER_EXISTS);
-        }
-        Semester semester = Semester.builder()
-                .name(request.getName())
-                .academicYear(ay)
-                .startDate(request.getStartDate() != null ? LocalDate.parse(request.getStartDate()) : null)
-                .endDate(request.getEndDate() != null ? LocalDate.parse(request.getEndDate()) : null)
-                .isCurrent(false)
-                .build();
-        return semesterRepository.save(semester);
-    }
-
-    @Override
-    @Transactional
-    public Semester updateSemester(Long id, SemesterRequest request) {
-        Semester semester = getSemesterById(id);
-        AcademicYear ay = getAcademicYearById(request.getAcademicYearId());
-<<<<<<< HEAD
-=======
-        semesterRepository.findByNameAndAcademicYear_Id(request.getName(), request.getAcademicYearId())
-                .ifPresent(existing -> {
-                    if (!existing.getId().equals(id)) {
-                        throw new ApiException(ErrorCode.SEMESTER_EXISTS);
-                    }
-                });
->>>>>>> bd547ef (unittest)
-        semester.setName(request.getName());
-        semester.setAcademicYear(ay);
-        semester.setStartDate(request.getStartDate() != null ? LocalDate.parse(request.getStartDate()) : null);
-        semester.setEndDate(request.getEndDate() != null ? LocalDate.parse(request.getEndDate()) : null);
         return semesterRepository.save(semester);
     }
 

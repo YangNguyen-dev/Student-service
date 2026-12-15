@@ -48,8 +48,6 @@ export const studentService = {
     const res = await api.get('/students/semesters');
     return res.data;
   },
-<<<<<<< HEAD
-=======
 
   /** Xem hạnh kiểm của mình */
   async getMyConduct(semesterId) {
@@ -57,5 +55,4 @@ export const studentService = {
     const res = await api.get('/conducts/student/me', { params });
     return res.data;
   },
->>>>>>> code/unittest
 };

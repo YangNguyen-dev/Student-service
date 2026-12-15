@@ -8,7 +8,7 @@
 --   · Học sinh:   hs001 … hs030 / 123456   (hs001–010: lớp 11A1, hs011–020: 11A2, hs021–030: 11A3)
 --   · Chờ duyệt:  dangky_01, dangky_02 (để thử chức năng duyệt đăng ký); dangky_03 đã bị từ chối
 --
--- Mốc thời gian: năm học 2026-2027, Học kỳ 1 đang diễn ra; năm 2025-2026 đã khóa sổ.
+-- Mốc thời gNan: năm học 2026-2027, Học kỳ 1 đang diễn ra; năm 2025-2026 đã khóa sổ.
 -- Dữ liệu có cho mọi phân hệ: TKB + phòng học, điểm 3 học kỳ, hạnh kiểm, thông báo,
 -- nhắc việc, đơn nghỉ phép, hồ sơ học sinh (gia đình, khen thưởng, kỷ luật), nhật ký.
 -- File này được sinh tự động bằng script; TKB đã kiểm tra không trùng giáo viên, không trùng phòng.

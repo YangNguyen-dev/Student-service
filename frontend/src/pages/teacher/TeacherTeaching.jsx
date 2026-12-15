@@ -3,14 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { teacherService } from '../../services/teacherService';
 import {
   Box, Typography, Card, CardContent, Table, TableBody, TableCell, TableContainer,
-<<<<<<< HEAD
-  TableHead, TableRow, CircularProgress, Alert, Avatar, Chip, Button, Grid,
-  Dialog, DialogTitle, DialogContent, DialogActions, TextField, IconButton, Tooltip,
-  useTheme, MenuItem,
-=======
   TableHead, TableRow, CircularProgress, Alert, Button, Grid, Tabs, Tab,
   Dialog, DialogTitle, DialogContent, DialogActions, TextField, MenuItem,
->>>>>>> code/unittest
 } from '@mui/material';
 import {
   VisibilityRounded, GradeRounded, ArrowBackRounded, SaveRounded,
@@ -305,58 +299,6 @@ export default function TeacherTeaching() {
       {success && <Alert severity="success" sx={{ mb: 2 }}>{success}</Alert>}
 
       {view === 'list' && (
-<<<<<<< HEAD
-        <>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 3, flexWrap: 'wrap' }}>
-            <Avatar sx={{ width: 52, height: 52, background: 'linear-gradient(135deg, #06B6D4, #6C63FF)', boxShadow: '0 4px 20px rgba(6,182,212,0.3)' }}>
-              <ClassRounded sx={{ fontSize: 28 }} />
-            </Avatar>
-            <Box>
-              <Typography variant="h5" sx={{ color: 'text.primary', fontWeight: 800, letterSpacing: '-0.02em' }}>Lớp dạy học</Typography>
-              <Typography variant="body2" sx={{ color: 'text.secondary' }}>{classrooms.length} lớp • Quản lý điểm và danh sách</Typography>
-            </Box>
-            <Box sx={{ flex: 1 }} />
-            {semesters.length > 0 && (
-              <TextField select label="Học kỳ" value={selectedSemester} size="small"
-                onChange={(e) => setSelectedSemester(e.target.value)}
-                sx={{ minWidth: 200 }}>
-                {semesters.map(s => (
-                  <MenuItem key={s.id} value={s.id}>
-                    {s.name} — {s.academicYearName}{s.isCurrent ? ' ⭐' : ''}
-                  </MenuItem>
-                ))}
-              </TextField>
-            )}
-          </Box>
-          <Grid container spacing={2}>
-            {classrooms.map((c, i) => (
-              <Grid size={{ xs: 12, sm: 6, md: 4 }} key={c.classId}>
-                <Card sx={{
-                  borderRadius: 3, overflow: 'hidden', position: 'relative',
-                  animation: `slideUp 0.5s ease-out ${i * 0.1}s both`,
-                  transition: 'all 0.35s cubic-bezier(0.4, 0, 0.2, 1)',
-                  '&::before': { content: '""', position: 'absolute', top: 0, left: 0, width: '100%', height: 3, background: `linear-gradient(90deg, #06B6D4, #6C63FF)`, opacity: 0, transition: 'opacity 0.3s' },
-                  '&:hover': { transform: 'translateY(-6px)', boxShadow: '0 12px 35px rgba(108,99,255,0.15)', '&::before': { opacity: 1 } },
-                }}>
-                  <CardContent sx={{ p: 3 }}>
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 2 }}>
-                      <Avatar sx={{ width: 42, height: 42, background: '#06B6D415', color: '#06B6D4' }}><ClassRounded /></Avatar>
-                      <Box>
-                        <Typography variant="h6" sx={{ color: 'text.primary', fontWeight: 700 }}>{c.classroomName}</Typography>
-                        {c.homeroomTeacher && <Typography variant="caption" sx={{ color: 'text.secondary' }}>GVCN: {c.homeroomTeacher}</Typography>}
-                      </Box>
-                    </Box>
-                    <Box sx={{ display: 'flex', gap: 1 }}>
-                      <Button size="small" startIcon={<VisibilityRounded />} onClick={() => viewStudents(c)} sx={{ color: '#6C63FF', fontWeight: 600 }}>Danh sách</Button>
-                      <Button size="small" startIcon={<GradeRounded />} onClick={() => viewGrades(c)} sx={{ color: '#10B981', fontWeight: 600 }}>Điểm</Button>
-                    </Box>
-                  </CardContent>
-                </Card>
-              </Grid>
-            ))}
-          </Grid>
-        </>
-=======
         classrooms.length === 0 ? (
           <Card><EmptyState title="Chưa được phân công lớp dạy" /></Card>
         ) : (
@@ -412,7 +354,6 @@ export default function TeacherTeaching() {
         detailLoading || !overview ? <Card>{loadingBox}</Card> : (
           <ClassOverview data={overview} onOpen={(id) => navigate(`/teacher/students/${id}`)} onGrades={() => viewGrades(selectedClass)} />
         )
->>>>>>> code/unittest
       )}
 
       {view === 'students' && (
@@ -451,27 +392,7 @@ export default function TeacherTeaching() {
 
       {view === 'grades' && (
         <>
-<<<<<<< HEAD
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 3, flexWrap: 'wrap' }}>
-            <IconButton onClick={() => setView('list')} sx={{ color: 'text.secondary' }}><ArrowBackRounded /></IconButton>
-            <Typography variant="h5" sx={{ color: 'text.primary', fontWeight: 700 }}>Điểm lớp {selectedClass?.classroomName}</Typography>
-            <Box sx={{ flex: 1 }} />
-            {semesters.length > 0 && (
-              <TextField select label="Học kỳ" value={selectedSemester} size="small"
-                onChange={(e) => { setSelectedSemester(e.target.value); if (selectedClass) viewGrades(selectedClass); }}
-                sx={{ minWidth: 180 }}>
-                {semesters.map(s => (
-                  <MenuItem key={s.id} value={s.id}>
-                    {s.name} — {s.academicYearName}{s.isCurrent ? ' ⭐' : ''}
-                  </MenuItem>
-                ))}
-              </TextField>
-            )}
-            <Button variant="contained" startIcon={<GradeRounded />} onClick={openGradeInput}>Nhập / Sửa điểm</Button>
-          </Box>
-=======
           {lockNotice}
->>>>>>> code/unittest
           <Card>
             {detailLoading ? loadingBox : (
               <TableContainer><Table sx={ruledTable}>

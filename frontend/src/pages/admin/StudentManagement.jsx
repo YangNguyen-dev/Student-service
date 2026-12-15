@@ -1,8 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
-<<<<<<< HEAD
-=======
 import { useNavigate } from 'react-router-dom';
->>>>>>> code/unittest
 import useDebounce from '../../hooks/useDebounce';
 import { adminService } from '../../services/adminService';
 import {
@@ -10,11 +7,7 @@ import {
   TableHead, TableRow, IconButton, CircularProgress, Alert,
   Dialog, DialogTitle, DialogContent, DialogActions, Button, TextField,
   InputAdornment, Avatar, Tooltip, Select, MenuItem, FormControl, InputLabel, TablePagination,
-<<<<<<< HEAD
-  useTheme, ListSubheader,
-=======
   ListSubheader,
->>>>>>> code/unittest
 } from '@mui/material';
 import {
   SearchRounded, RefreshRounded, LinkRounded, LinkOffRounded, AssignmentIndRounded,
@@ -61,11 +54,7 @@ export default function StudentManagement() {
       setStudents(s);
       setClassrooms(c);
       setAcademicYears(y);
-<<<<<<< HEAD
-    } catch (err) {
-=======
     } catch {
->>>>>>> code/unittest
       setError('Không thể tải dữ liệu');
     } finally {
       setLoading(false);
@@ -118,16 +107,6 @@ export default function StudentManagement() {
 
   const paged = filtered.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage);
 
-<<<<<<< HEAD
-  // Format classroom display name with year
-  const formatClassName = (classroomName, academicYearName) => {
-    if (!classroomName) return null;
-    if (!academicYearName) return classroomName;
-    return `${classroomName} • ${academicYearName}`;
-  };
-
-=======
->>>>>>> code/unittest
   // Group classrooms by academic year for the assign dialog dropdown
   const classroomsByYear = useMemo(() => {
     const groups = {};
@@ -140,38 +119,6 @@ export default function StudentManagement() {
   }, [classrooms]);
 
   return (
-<<<<<<< HEAD
-    <Box sx={{
-      '@keyframes slideUp': { from: { opacity: 0, transform: 'translateY(20px)' }, to: { opacity: 1, transform: 'none' } },
-      animation: 'slideUp 0.5s ease-out',
-    }}>
-      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 3, flexWrap: 'wrap', gap: 2 }}>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-          <Avatar sx={{ width: 52, height: 52, background: 'linear-gradient(135deg, #6C63FF, #9D97FF)', boxShadow: '0 4px 20px rgba(108,99,255,0.3)' }}>
-            <SchoolRounded sx={{ fontSize: 28 }} />
-          </Avatar>
-          <Box>
-            <Typography variant="h5" sx={{ color: 'text.primary', fontWeight: 800, letterSpacing: '-0.02em' }}>Quản lý Học sinh</Typography>
-            <Typography variant="body2" sx={{ color: 'text.secondary' }}>{filtered.length} học sinh{selectedYear ? ' (đã lọc)' : ''} • Quản lý và phân lớp</Typography>
-          </Box>
-        </Box>
-        <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
-          <FormControl size="small" sx={{ minWidth: 170 }}>
-            <InputLabel>Năm học</InputLabel>
-            <Select value={selectedYear} label="Năm học" onChange={(e) => setSelectedYear(e.target.value)}>
-              <MenuItem value="">Tất cả năm</MenuItem>
-              {academicYears.map(y => (
-                <MenuItem key={y.id} value={y.id}>{y.name}</MenuItem>
-              ))}
-            </Select>
-          </FormControl>
-          <TextField size="small" placeholder="Tìm kiếm..." value={search} onChange={(e) => setSearch(e.target.value)}
-            InputProps={{ startAdornment: <InputAdornment position="start"><SearchRounded sx={{ color: 'text.secondary' }} /></InputAdornment> }}
-            sx={{ width: 240 }}
-          />
-          <Tooltip title="Làm mới"><IconButton onClick={fetchData} sx={{ color: 'text.secondary' }}><RefreshRounded /></IconButton></Tooltip>
-        </Box>
-=======
     <Box>
       <PageHeader icon={<PageIcon />}
         overline="Quản trị · Nhân sự"
@@ -196,7 +143,6 @@ export default function StudentManagement() {
         <Tooltip title="Làm mới">
           <IconButton onClick={fetchData} size="small" sx={{ color: t.muted }}><RefreshRounded fontSize="small" /></IconButton>
         </Tooltip>
->>>>>>> code/unittest
       </Box>
 
       {error && <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError('')}>{error}</Alert>}
@@ -235,20 +181,12 @@ export default function StudentManagement() {
                       <TableCell className="tabular" sx={{ color: t.muted }}>{formatDate(s.dateOfBirth)}</TableCell>
                       <TableCell>
                         {s.classroomName ? (
-<<<<<<< HEAD
-                          <Chip
-                            label={formatClassName(s.classroomName, s.academicYearName)}
-                            size="small"
-                            sx={{ backgroundColor: '#4CAF5018', color: '#4CAF50', border: '1px solid #4CAF5033' }}
-                          />
-=======
                           <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 0.75 }}>
                             <Typography variant="body2" sx={{ color: t.ink, fontWeight: 600 }}>{s.classroomName}</Typography>
                             {s.academicYearName && (
                               <Typography variant="caption" sx={{ color: t.faint }}>{s.academicYearName}</Typography>
                             )}
                           </Box>
->>>>>>> code/unittest
                         ) : (
                           <Tag tone="muted">Chưa có lớp</Tag>
                         )}
@@ -301,13 +239,8 @@ export default function StudentManagement() {
             <InputLabel>Chọn lớp</InputLabel>
             <Select value={selectedClassId} onChange={(e) => setSelectedClassId(e.target.value)} label="Chọn lớp">
               {Object.entries(classroomsByYear).map(([yearName, classes]) => [
-<<<<<<< HEAD
-                <ListSubheader key={`header-${yearName}`} sx={{ fontWeight: 700, color: '#6C63FF', backgroundColor: 'background.paper' }}>
-                  📅 {yearName}
-=======
                 <ListSubheader key={`header-${yearName}`} sx={{ fontWeight: 600, fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em', color: t.muted, backgroundColor: t.paper, lineHeight: '32px' }}>
                   {yearName}
->>>>>>> code/unittest
                 </ListSubheader>,
                 ...classes.map((c) => (
                   <MenuItem key={c.classId} value={c.classId} sx={{ pl: 4 }}>
