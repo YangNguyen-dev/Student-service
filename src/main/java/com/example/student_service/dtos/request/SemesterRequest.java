@@ -14,4 +14,8 @@ public class SemesterRequest {
     Long academicYearId;
     String startDate;       // VD: "2025-09-01"
     String endDate;         // VD: "2026-01-15"
+<<<<<<< HEAD
+=======
+    String gradeLockDate;   // VD: "2026-06-30" — null = không khóa
+>>>>>>> code/unittest
 }

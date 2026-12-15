@@ -16,7 +16,7 @@ public class GlobalExceptionHandle {
         ErrorCode errorCode = exception.getErrorCode();
         ApiResponse<?> response = ApiResponse.builder()
                 .code(errorCode.getCode())
-                .message(errorCode.getMessage())
+                .message(exception.getDetail() != null ? exception.getDetail() : errorCode.getMessage())
                 .build();
         return ResponseEntity.badRequest().body(response);
     }
@@ -29,6 +29,15 @@ public class GlobalExceptionHandle {
         ApiResponse<?> response = ApiResponse.builder()
                 .code(1100)
                 .message(message)
+                .build();
+        return ResponseEntity.badRequest().body(response);
+    }
+
+    @ExceptionHandler(value = org.springframework.web.multipart.MaxUploadSizeExceededException.class)
+    ResponseEntity<ApiResponse<?>> handlingUploadTooLarge(Exception exception) {
+        ApiResponse<?> response = ApiResponse.builder()
+                .code(ErrorCode.FILE_INVALID.getCode())
+                .message(ErrorCode.FILE_INVALID.getMessage())
                 .build();
         return ResponseEntity.badRequest().body(response);
     }

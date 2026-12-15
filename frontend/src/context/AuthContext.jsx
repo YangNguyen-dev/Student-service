@@ -1,27 +1,43 @@
-import { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import { useState, useCallback } from 'react';
 import { authService } from '../services/authService';
-
-const AuthContext = createContext(null);
+import { AuthContext } from './authContextValue';
 
 /**
  * AuthProvider - Quản lý trạng thái xác thực toàn ứng dụng.
  * Cung cấp: user, token, login, logout, register, updateAvatar.
  */
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(null);
-  const [token, setToken] = useState(null);
-  const [loading, setLoading] = useState(true);
-
-  // Khôi phục trạng thái đăng nhập từ localStorage khi khởi tạo
-  useEffect(() => {
+  const [auth, setAuth] = useState(() => {
     const savedToken = localStorage.getItem('token');
     const savedUser = localStorage.getItem('user');
-    if (savedToken && savedUser) {
-      setToken(savedToken);
-      setUser(JSON.parse(savedUser));
+    const savedRefreshToken = localStorage.getItem('refreshToken');
+    const clearSavedAuth = () => {
+      localStorage.removeItem('token');
+      localStorage.removeItem('refreshToken');
+      localStorage.removeItem('user');
+    };
+
+    if (!savedToken || !savedUser) {
+      if (savedToken || savedUser || savedRefreshToken) clearSavedAuth();
+      return { token: null, user: null };
     }
-    setLoading(false);
-  }, []);
+
+    let user;
+    try {
+      user = JSON.parse(savedUser);
+    } catch {
+      clearSavedAuth();
+      return { token: null, user: null };
+    }
+
+    if (!user || typeof user !== 'object' || Array.isArray(user)) {
+      clearSavedAuth();
+      return { token: null, user: null };
+    }
+
+    return { token: savedToken, user };
+  });
+  const { user, token } = auth;
 
   // Đăng nhập: gọi API → lưu token + refreshToken + user vào localStorage
   const login = useCallback(async (username, password) => {
@@ -32,8 +48,7 @@ export function AuthProvider({ children }) {
     localStorage.setItem('token', jwt);
     localStorage.setItem('refreshToken', refresh);
     localStorage.setItem('user', JSON.stringify(userData));
-    setToken(jwt);
-    setUser(userData);
+    setAuth({ token: jwt, user: userData });
 
     return userData;
   }, []);
@@ -48,23 +63,22 @@ export function AuthProvider({ children }) {
     localStorage.removeItem('token');
     localStorage.removeItem('refreshToken');
     localStorage.removeItem('user');
-    setToken(null);
-    setUser(null);
+    setAuth({ token: null, user: null });
   }, []);
 
   // Cập nhật avatar (sau khi upload thành công)
   const updateAvatar = useCallback((avatarUrl) => {
-    setUser(prev => {
-      const updated = { ...prev, avatarUrl };
+    setAuth((prev) => {
+      const updated = { ...prev.user, avatarUrl };
       localStorage.setItem('user', JSON.stringify(updated));
-      return updated;
+      return { ...prev, user: updated };
     });
   }, []);
 
   const value = {
     user,
     token,
-    loading,
+    loading: false,
     isAuthenticated: !!token,
     login,
     register,
@@ -73,16 +87,4 @@ export function AuthProvider({ children }) {
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
-}
-
-/**
- * Hook sử dụng AuthContext.
- * Phải được gọi bên trong AuthProvider.
- */
-export function useAuth() {
-  const context = useContext(AuthContext);
-  if (!context) {
-    throw new Error('useAuth phải được sử dụng bên trong AuthProvider');
-  }
-  return context;
 }

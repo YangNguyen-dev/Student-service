@@ -16,4 +16,9 @@ public class SemesterResponse {
     String startDate;
     String endDate;
     Boolean isCurrent;
+<<<<<<< HEAD
+=======
+    String gradeLockDate;
+    Boolean isGradeLocked;
+>>>>>>> code/unittest
 }

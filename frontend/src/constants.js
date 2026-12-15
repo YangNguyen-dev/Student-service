@@ -3,6 +3,16 @@
  * Tập trung các giá trị cố định để tránh hardcode string rải rác.
  */
 
+// === Thông tin trường (hiển thị trên thanh bên, banner trang chủ) — sửa tại đây ===
+export const SCHOOL_INFO = {
+  name: 'THPT Nguyễn Văn A',
+  motto: 'Tri thức - Ước mơ - Tương lai',
+  slogan: ['Cùng nhau', 'vươn tới tương lai!'],
+  /** Ảnh trường (banner, đầu thẻ): thay bằng ảnh thật tại public/images/school-banner.jpg */
+  photo: '/images/school-banner.jpg',
+  quote: ['“Tri thức hôm nay,', 'thành công ngày mai”'],
+};
+
 // === Vai trò người dùng ===
 export const ROLES = {
   ADMIN: 'ADMIN',
@@ -19,9 +29,9 @@ export const ROLE_LABELS = {
 
 // === Màu chủ đạo cho từng vai trò ===
 export const ROLE_COLORS = {
-  [ROLES.ADMIN]: '#FF6584',
-  [ROLES.TEACHER]: '#10B981',
-  [ROLES.STUDENT]: '#6C63FF',
+  [ROLES.ADMIN]: '#8055C8',
+  [ROLES.TEACHER]: '#198F67',
+  [ROLES.STUDENT]: '#285DA8',
 };
 
 // === Các cột điểm ===
@@ -43,10 +53,10 @@ export const GRADE_LABELS = {
 
 // === Xếp loại học lực ===
 export const CLASSIFICATIONS = {
-  EXCELLENT: { label: 'Giỏi', min: 8.0, color: '#10B981' },
-  GOOD: { label: 'Khá', min: 6.5, color: '#3B82F6' },
-  AVERAGE: { label: 'Trung bình', min: 5.0, color: '#F59E0B' },
-  WEAK: { label: 'Yếu', min: 0, color: '#EF4444' },
+  EXCELLENT: { label: 'Giỏi', min: 8.0, color: '#198F67' },
+  GOOD: { label: 'Khá', min: 6.5, color: '#285DA8' },
+  AVERAGE: { label: 'Trung bình', min: 5.0, color: '#AF710C' },
+  WEAK: { label: 'Yếu', min: 0, color: '#C84A4A' },
 };
 
 /**
@@ -79,6 +89,10 @@ export const DAY_LABELS = {
   [DAYS.FRIDAY]: 'Thứ 6',
   [DAYS.SATURDAY]: 'Thứ 7',
 };
+
+// === Giới tính (enum Gender ở BE: MALE / FEMALE / OTHER; có nơi trả về số thứ tự 0/1/2) ===
+const GENDER_LABELS = { MALE: 'Nam', FEMALE: 'Nữ', OTHER: 'Khác', 0: 'Nam', 1: 'Nữ', 2: 'Khác' };
+export const genderLabel = (gender) => GENDER_LABELS[gender] ?? '—';
 
 // === Số tiết trong ngày ===
 export const MAX_PERIODS = 10;

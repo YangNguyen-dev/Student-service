@@ -64,6 +64,13 @@ public interface UserMapper {
     @Mapping(target = "classId", source = "classroom.classId")
     @Mapping(target = "semesterId", expression = "java(schedule.getSemester() != null ? schedule.getSemester().getId() : null)")
     @Mapping(target = "semesterName", expression = "java(schedule.getSemester() != null ? schedule.getSemester().getName() + \" - \" + schedule.getSemester().getAcademicYear().getName() : null)")
+<<<<<<< HEAD
+=======
+    @Mapping(target = "roomId", expression = "java(schedule.getRoom() != null ? schedule.getRoom().getRoomId() : null)")
+    @Mapping(target = "roomName", expression = "java(schedule.getRoom() != null ? schedule.getRoom().getName() : null)")
+    @Mapping(target = "roomType", expression = "java(schedule.getRoom() != null ? schedule.getRoom().getType().name() : null)")
+    @Mapping(target = "roomWarnings", ignore = true)
+>>>>>>> code/unittest
     ScheduleResponse toScheduleResponse(Schedule schedule);
 
     @Mapping(target = "homeroomTeacher", expression = "java(classroom.getHomeroomTeacher() != null ? (classroom.getHomeroomTeacher().getUser().getFullName() != null ? classroom.getHomeroomTeacher().getUser().getFullName() : classroom.getHomeroomTeacher().getUser().getUsername()) : null)")
@@ -110,5 +117,10 @@ public interface UserMapper {
     @Mapping(target = "academicYearName", source = "academicYear.name")
     @Mapping(target = "startDate", expression = "java(semester.getStartDate() != null ? semester.getStartDate().toString() : null)")
     @Mapping(target = "endDate", expression = "java(semester.getEndDate() != null ? semester.getEndDate().toString() : null)")
+<<<<<<< HEAD
+=======
+    @Mapping(target = "gradeLockDate", expression = "java(semester.getGradeLockDate() != null ? semester.getGradeLockDate().toString() : null)")
+    @Mapping(target = "isGradeLocked", expression = "java(semester.getGradeLockDate() != null && !java.time.LocalDate.now().isBefore(semester.getGradeLockDate()))")
+>>>>>>> code/unittest
     SemesterResponse toSemesterResponse(Semester semester);
 }

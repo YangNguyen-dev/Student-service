@@ -14,4 +14,8 @@ public interface StudentRepository extends JpaRepository<Student, Long> {
     Optional<Student> findByUser_UserId(Long userId);
 
     List<Student> findByClassroom_ClassId(Long classId);
+
+    long countByClassroom_ClassId(Long classId);
+
+    List<Student> findByClassroom_ClassIdIn(java.util.Collection<Long> classIds);
 }

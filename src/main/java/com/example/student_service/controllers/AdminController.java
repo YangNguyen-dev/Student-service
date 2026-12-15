@@ -9,14 +9,20 @@ import com.example.student_service.dtos.request.SubjectRequest;
 import com.example.student_service.dtos.response.*;
 import com.example.student_service.entities.User;
 import com.example.student_service.mapper.UserMapper;
+import com.example.student_service.entities.Schedule;
 import com.example.student_service.services.admin.AdminServiceImp;
+import com.example.student_service.services.room.ScheduleRoomService;
+import com.example.student_service.services.room.TimetableEventService;
 import jakarta.validation.Valid;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 /**
@@ -31,6 +37,15 @@ public class AdminController {
 
     AdminServiceImp adminService;
     UserMapper userMapper;
+    ScheduleRoomService scheduleRoomService;
+    TimetableEventService timetableEventService;
+
+    /** Map tiết TKB kèm cảnh báo phòng (sai loại phòng, vượt sức chứa, phòng ngưng). */
+    private ScheduleResponse toScheduleWithWarnings(Schedule schedule) {
+        ScheduleResponse r = userMapper.toScheduleResponse(schedule);
+        r.setRoomWarnings(scheduleRoomService.warnings(schedule));
+        return r;
+    }
 
     // ========== QUẢN LÝ NGƯỜI DÙNG ==========
 
@@ -56,6 +71,41 @@ public class AdminController {
     public ApiResponse<String> resetPassword(@PathVariable Long userId) {
         adminService.resetPassword(userId);
         return ApiResponse.<String>builder().data("Reset mật khẩu thành công (mật khẩu mới: 123456)").build();
+    }
+
+    @PutMapping("/users/{userId}/ban")
+    public ApiResponse<String> banUser(@PathVariable Long userId, @AuthenticationPrincipal Jwt jwt) {
+        adminService.banUser(userId, Long.valueOf(jwt.getSubject()));
+        return ApiResponse.<String>builder().data("Đã khóa tài khoản").build();
+    }
+
+    @PutMapping("/users/{userId}/unban")
+    public ApiResponse<String> unbanUser(@PathVariable Long userId) {
+        adminService.unbanUser(userId);
+        return ApiResponse.<String>builder().data("Đã mở khóa tài khoản").build();
+    }
+
+    // ========== DUYỆT ĐĂNG KÝ ==========
+
+    @GetMapping("/registrations/pending")
+    public List<UserResponse> getPendingRegistrations() {
+        return adminService.getPendingRegistrations().stream()
+                .map(this::mapUserToResponse)
+                .collect(Collectors.toList());
+    }
+
+    @PutMapping("/registrations/{userId}/approve")
+    public ApiResponse<String> approveRegistration(@PathVariable Long userId) {
+        adminService.approveRegistration(userId);
+        return ApiResponse.<String>builder().data("Đã duyệt đăng ký").build();
+    }
+
+    @PutMapping("/registrations/{userId}/reject")
+    public ApiResponse<String> rejectRegistration(@PathVariable Long userId,
+                                                   @RequestBody(required = false) java.util.Map<String, String> body) {
+        String reason = body != null ? body.get("reason") : null;
+        adminService.rejectRegistration(userId, reason);
+        return ApiResponse.<String>builder().data("Đã từ chối đăng ký").build();
     }
 
     // ========== QUẢN LÝ HỌC SINH ==========
@@ -213,22 +263,34 @@ public class AdminController {
             @RequestParam(required = false) Long semesterId) {
         if (semesterId != null) {
             return adminService.getSchedulesByClassAndSemester(classId, semesterId).stream()
+<<<<<<< HEAD
                     .map(userMapper::toScheduleResponse)
+=======
+                    .map(this::toScheduleWithWarnings)
+>>>>>>> code/unittest
                     .collect(Collectors.toList());
         }
         return adminService.getSchedulesByClass(classId).stream()
-                .map(userMapper::toScheduleResponse)
+                .map(this::toScheduleWithWarnings)
                 .collect(Collectors.toList());
     }
 
     @PostMapping("/schedules")
     public ScheduleResponse createSchedule(@RequestBody @Valid ScheduleRequest request) {
-        return userMapper.toScheduleResponse(adminService.createSchedule(request));
+        return toScheduleWithWarnings(adminService.createSchedule(request));
     }
 
     @PutMapping("/schedules/{scheduleId}")
     public ScheduleResponse updateSchedule(@PathVariable Long scheduleId, @RequestBody @Valid ScheduleRequest request) {
-        return userMapper.toScheduleResponse(adminService.updateSchedule(scheduleId, request));
+        return toScheduleWithWarnings(adminService.updateSchedule(scheduleId, request));
+    }
+
+    /** Công bố TKB lớp trong học kỳ: gửi thông báo cho HS lớp và GV có tiết. */
+    @PostMapping("/schedules/publish")
+    public ApiResponse<Map<String, Integer>> publishSchedule(@RequestParam Long classId, @RequestParam Long semesterId) {
+        int recipients = timetableEventService.publish(classId, semesterId);
+        return ApiResponse.<Map<String, Integer>>builder().message("Đã công bố thời khóa biểu")
+                .data(Map.of("recipients", recipients)).build();
     }
 
     @DeleteMapping("/schedules/{scheduleId}")
@@ -325,7 +387,11 @@ public class AdminController {
                 .userId(user.getUserId())
                 .username(user.getUsername())
                 .email(user.getEmail())
+                .fullName(user.getFullName())
                 .roles(roles)
+                .isBanned(user.getIsBanned())
+                .status(user.getStatus())
+                .requestedRole(user.getRequestedRole())
                 .build();
     }
 }

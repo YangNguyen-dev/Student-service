@@ -2,14 +2,20 @@ import { useState, useEffect, useMemo, useCallback } from 'react';
 import { adminService } from '../../services/adminService';
 import {
   Box, Typography, Card, CardContent, Table, TableBody, TableCell, TableContainer,
-  TableHead, TableRow, CircularProgress, Alert, Avatar, Button, IconButton,
+  TableHead, TableRow, CircularProgress, Alert, Button, IconButton,
   Dialog, DialogTitle, DialogContent, DialogActions, TextField, MenuItem,
-  useTheme, Select, InputLabel, FormControl, Chip, Tooltip,
+  Select, InputLabel, FormControl, Tooltip,
 } from '@mui/material';
 import {
-  ScheduleRounded, AddRounded, DeleteRounded, EditRounded, TouchAppRounded,
-  CloseRounded, SaveRounded,
+  AddRounded, DeleteRounded, EditRounded, TouchAppRounded,
+  CloseRounded, SaveRounded, CampaignRounded, WarningAmberRounded, HistoryRounded,
 } from '@mui/icons-material';
+import { roomService, errMsg } from '../../services/featureServices';
+import { ROOM_TYPES, fmtDateTime } from '../../components/featureUtils';
+import { useConfirm } from '../../context/useConfirm';
+import { useTokens } from '../../theme/tokens';
+import { PageHeader, Tag } from '../../components/ui';
+import PageIcon from '@mui/icons-material/CalendarMonthOutlined';
 
 const HOMEROOM_ID = '__HOMEROOM__';
 const CEREMONY_ID = '__CEREMONY__';
@@ -22,10 +28,10 @@ const DAYS = [
   { value: 'SATURDAY', label: 'Thứ 7' },
 ];
 const PERIODS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+const CELL_HEIGHT = 58;
 
 export default function ScheduleManagement() {
-  const theme = useTheme();
-  const isDark = theme.palette.mode === 'dark';
+  const t = useTokens();
   const [schedules, setSchedules] = useState([]);
   const [classrooms, setClassrooms] = useState([]);
   const [subjects, setSubjects] = useState([]);
@@ -48,14 +54,29 @@ export default function ScheduleManagement() {
   const [batchSubject, setBatchSubject] = useState('');
   const [batchTeacher, setBatchTeacher] = useState('');
   const [batchSaving, setBatchSaving] = useState(false);
+  // Phòng học
+  const [rooms, setRooms] = useState([]);
+  const [freeRoomIds, setFreeRoomIds] = useState(null); // null = chưa kiểm tra
+  const [roomHistory, setRoomHistory] = useState(null);
+  const confirm = useConfirm();
 
   // Subject options = real subjects + special types
   const subjectOptions = useMemo(() => [
     ...subjects,
-    { subjectId: HOMEROOM_ID, subjectName: '🏫 Sinh hoạt lớp' },
-    { subjectId: CEREMONY_ID, subjectName: '🚩 Chào cờ' },
+    { subjectId: HOMEROOM_ID, subjectName: 'Sinh hoạt lớp' },
+    { subjectId: CEREMONY_ID, subjectName: 'Chào cờ' },
   ], [subjects]);
 
+<<<<<<< HEAD
+=======
+  // Màu vạch phân biệt môn (chỉ dùng cho vạch mảnh bên trái ô)
+  const subjectIndex = useMemo(() => {
+    const map = {};
+    subjects.forEach((s, i) => { map[s.subjectId] = i; });
+    return map;
+  }, [subjects]);
+
+>>>>>>> code/unittest
   // Filtered classrooms by selected year
   const filteredClassrooms = useMemo(() => {
     if (!selectedYear) return classrooms;
@@ -77,11 +98,11 @@ export default function ScheduleManagement() {
     if (subjectId === HOMEROOM_ID) {
       // Sinh hoạt lớp → only homeroom teacher
       if (!currentClassroom?.homeroomTeacherId) return [];
-      const ht = teachers.find(t => t.id === currentClassroom.homeroomTeacherId);
+      const ht = teachers.find(tc => tc.id === currentClassroom.homeroomTeacherId);
       return ht ? [ht] : [];
     }
     // Filter teachers who teach this subject
-    return teachers.filter(t => t.subject?.subjectId === subjectId);
+    return teachers.filter(tc => tc.subject?.subjectId === subjectId);
   };
 
   // Auto-select teacher when subject changes (for dialog form)
@@ -116,6 +137,10 @@ export default function ScheduleManagement() {
         setTeachers(tchs);
         setSemesters(sems);
         setAcademicYears(years);
+<<<<<<< HEAD
+=======
+        roomService.list().then(setRooms).catch(() => {});
+>>>>>>> code/unittest
         const currentSem = sems.find(s => s.isCurrent);
         const semId = currentSem?.id || '';
         if (currentSem) setSelectedSemester(currentSem.id);
@@ -154,7 +179,7 @@ export default function ScheduleManagement() {
       classId: selectedClass,
       subjectId: defaultSubject,
       teacherId: filtered.length > 0 ? filtered[0].id : '',
-      day, period,
+      day, period, roomId: '', roomChangeReason: '',
     });
     setDialog({ open: true, mode: 'add', data: null });
   };
@@ -163,14 +188,18 @@ export default function ScheduleManagement() {
     let subjectId = s.subjectId;
     if (!subjectId && s.scheduleType === 'HOMEROOM') subjectId = HOMEROOM_ID;
     else if (!subjectId && s.scheduleType === 'CEREMONY') subjectId = CEREMONY_ID;
-    setForm({ classId: s.classId, subjectId, teacherId: s.teacherId, day: s.dayOfWeek, period: s.period || 1 });
+    setForm({ classId: s.classId, subjectId, teacherId: s.teacherId, day: s.dayOfWeek, period: s.period || 1, roomId: s.roomId || '', roomChangeReason: '' });
     setDialog({ open: true, mode: 'edit', data: s });
   };
 
   const handleSave = async () => {
     setSaving(true);
     try {
+<<<<<<< HEAD
       const payload = { ...form };
+=======
+      const payload = { ...form, roomId: form.roomId || null, roomChangeReason: form.roomChangeReason || null };
+>>>>>>> code/unittest
       if (selectedSemester) payload.semesterId = selectedSemester;
       if (payload.subjectId === HOMEROOM_ID) {
         payload.subjectId = null;
@@ -178,22 +207,53 @@ export default function ScheduleManagement() {
       } else if (payload.subjectId === CEREMONY_ID) {
         payload.subjectId = null;
         payload.teacherId = null;
+<<<<<<< HEAD
+=======
+        payload.roomId = null; // Chào cờ không cần phòng
+>>>>>>> code/unittest
         payload.scheduleType = 'CEREMONY';
       } else {
         payload.scheduleType = null;
       }
-      if (dialog.mode === 'add') {
-        await adminService.createSchedule(payload);
-        setSuccess('Thêm lịch thành công!');
-      } else {
-        await adminService.updateSchedule(dialog.data.scheduleId, payload);
-        setSuccess('Cập nhật thành công!');
-      }
+      const saved = dialog.mode === 'add'
+        ? await adminService.createSchedule(payload)
+        : await adminService.updateSchedule(dialog.data.scheduleId, payload);
+      const warn = saved?.roomWarnings?.length ? ` Lưu ý phòng: ${saved.roomWarnings.join('; ')}` : '';
+      setSuccess((dialog.mode === 'add' ? 'Thêm lịch thành công!' : 'Cập nhật thành công!') + warn);
       setDialog({ open: false, mode: 'add', data: null });
       setTimeout(() => setSuccess(''), 3000);
       await loadSchedules();
     } catch (e) { setError(e.response?.data?.message || 'Lưu thất bại'); }
     finally { setSaving(false); }
+  };
+
+  // Kiểm tra phòng trống cho vị trí tiết đang sửa (bỏ qua chính tiết đó)
+  useEffect(() => {
+    if (!dialog.open || !selectedSemester) { setFreeRoomIds(null); return; }
+    let alive = true;
+    roomService.availableForSlot({ semesterId: selectedSemester, day: form.day, period: form.period, scheduleId: dialog.data?.scheduleId })
+      .then((list) => { if (alive) setFreeRoomIds(new Set(list.map((r) => r.roomId))); })
+      .catch(() => { if (alive) setFreeRoomIds(null); });
+    return () => { alive = false; };
+  }, [dialog.open, dialog.data, form.day, form.period, selectedSemester]);
+
+  const openRoomHistory = async (scheduleId) => {
+    try { setRoomHistory(await roomService.scheduleHistory(scheduleId)); } catch (e) { setError(errMsg(e)); }
+  };
+
+  const handlePublish = async () => {
+    if (!selectedClass || !selectedSemester) return;
+    const ok = await confirm({
+      title: 'Công bố thời khóa biểu?',
+      content: `Gửi thông báo TKB lớp ${currentClassroom?.classroomName || ''} cho toàn bộ học sinh lớp và giáo viên có tiết dạy.`,
+      confirmText: 'Công bố',
+    });
+    if (!ok) return;
+    try {
+      const res = await roomService.publishSchedule(selectedClass, selectedSemester);
+      setSuccess(`Đã công bố TKB tới ${res?.data?.recipients ?? 0} người`);
+      setTimeout(() => setSuccess(''), 4000);
+    } catch (e) { setError(errMsg(e, 'Công bố thất bại')); }
   };
 
   const handleDelete = async (scheduleId) => {
@@ -260,13 +320,20 @@ export default function ScheduleManagement() {
     if (s.period && grid[s.period]) grid[s.period][s.dayOfWeek] = s;
   });
 
-  if (loading) return <Box sx={{ display: 'flex', justifyContent: 'center', p: 8 }}><CircularProgress sx={{ color: '#6C63FF' }} /></Box>;
+  if (loading) return <Box sx={{ display: 'flex', justifyContent: 'center', p: 8 }}><CircularProgress size={28} /></Box>;
 
   const batchSubjectLabel = batchSubject === HOMEROOM_ID ? 'Sinh hoạt lớp' : batchSubject === CEREMONY_ID ? 'Chào cờ' : (subjects.find(s => s.subjectId === batchSubject)?.subjectName || '');
   const batchFilteredTeachers = getFilteredTeachers(batchSubject);
   const dialogFilteredTeachers = getFilteredTeachers(form.subjectId);
+  const currentSemesterObj = semesters.find(s => s.id === selectedSemester);
+
+  const subtitleParts = [
+    currentClassroom?.classroomName && `Lớp ${currentClassroom.classroomName}`,
+    currentSemesterObj && `${currentSemesterObj.name} — ${currentSemesterObj.academicYearName}`,
+  ].filter(Boolean);
 
   return (
+<<<<<<< HEAD
     <Box sx={{
       '@keyframes slideUp': { from: { opacity: 0, transform: 'translateY(20px)' }, to: { opacity: 1, transform: 'none' } },
       animation: 'slideUp 0.5s ease-out',
@@ -324,27 +391,82 @@ export default function ScheduleManagement() {
           <Box sx={{ display: 'flex', gap: 1 }}>
             <Button variant="contained" startIcon={<TouchAppRounded />} onClick={startBatch}
               sx={{ background: 'linear-gradient(135deg, #10B981, #34D399)' }}>
+=======
+    <Box>
+      <PageHeader icon={<PageIcon />}
+        overline="Quản trị · Thời gian"
+        title="Thời khóa biểu"
+        subtitle={`${subtitleParts.length ? `${subtitleParts.join(' · ')}. ` : ''}Bấm vào ô trống để thêm tiết; di chuột lên tiết đã xếp để sửa hoặc xóa.`}
+        actions={!batchMode && !batchDeleteMode ? (
+          <>
+            <Button variant="outlined" startIcon={<CampaignRounded />} onClick={handlePublish} disabled={!selectedSemester || schedules.length === 0}>
+              Công bố TKB
+            </Button>
+            <Button variant="contained" startIcon={<TouchAppRounded />} onClick={startBatch}>
+>>>>>>> code/unittest
               Điền nhanh
             </Button>
-            <Button variant="contained" startIcon={<DeleteRounded />}
-              onClick={() => setBatchDeleteMode(true)}
-              sx={{ background: 'linear-gradient(135deg, #FF5252, #FF1744)' }}>
+            <Button variant="outlined" color="error" startIcon={<DeleteRounded />}
+              onClick={() => setBatchDeleteMode(true)}>
               Xóa nhanh
             </Button>
-          </Box>
+          </>
         ) : (
           <Button variant="outlined" startIcon={<CloseRounded />} onClick={exitBatch} color="error">
             Thoát chế độ {batchMode ? 'điền' : 'xóa'} nhanh
           </Button>
         )}
+      />
+
+      {error && <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError('')}>{error}</Alert>}
+      {success && <Alert severity="success" sx={{ mb: 2 }}>{success}</Alert>}
+
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2, flexWrap: 'wrap' }}>
+        <FormControl size="small" sx={{ minWidth: 150 }}>
+          <InputLabel>Năm học</InputLabel>
+          <Select value={selectedYear} label="Năm học" onChange={(e) => {
+            setSelectedYear(e.target.value);
+            // Auto-select first class of the filtered year
+            const yearVal = e.target.value;
+            const filtered = yearVal ? classrooms.filter(c => c.academicYearId?.toString() === yearVal.toString()) : classrooms;
+            if (filtered.length > 0) {
+              setSelectedClass(filtered[0].classId);
+              loadSchedules(filtered[0].classId);
+            }
+          }}>
+            <MenuItem value="">Tất cả năm</MenuItem>
+            {academicYears.map(y => <MenuItem key={y.id} value={y.id}>{y.name}</MenuItem>)}
+          </Select>
+        </FormControl>
+        <FormControl size="small" sx={{ minWidth: 160 }}>
+          <InputLabel>Chọn lớp</InputLabel>
+          <Select value={selectedClass} label="Chọn lớp" onChange={(e) => loadSchedules(e.target.value)}>
+            {filteredClassrooms.map(c => (
+              <MenuItem key={c.classId} value={c.classId}>
+                {c.classroomName}{c.academicYearName && !selectedYear ? ` (${c.academicYearName})` : ''}
+              </MenuItem>
+            ))}
+          </Select>
+        </FormControl>
+        {semesters.length > 0 && (
+          <TextField select label="Học kỳ" value={selectedSemester} size="small"
+            onChange={(e) => handleSemesterChange(e.target.value)}
+            sx={{ minWidth: 220 }}>
+            {semesters.map(s => (
+              <MenuItem key={s.id} value={s.id}>
+                {s.name} — {s.academicYearName}{s.isCurrent ? ' (hiện tại)' : ''}
+              </MenuItem>
+            ))}
+          </TextField>
+        )}
       </Box>
 
       {/* Batch toolbar */}
       {batchMode && (
-        <Card sx={{ mb: 2, border: '2px solid #10B981', background: isDark ? '#10B98112' : '#10B98108' }}>
+        <Card sx={{ mb: 2, borderLeft: `3px solid ${t.success}` }}>
           <CardContent sx={{ p: 2, '&:last-child': { pb: 2 }, display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}>
-            <Chip label="CHẾ ĐỘ ĐIỀN NHANH" color="success" size="small" sx={{ fontWeight: 700 }} />
-            <Typography variant="body2" sx={{ color: 'text.secondary' }}>Chọn môn + GV, rồi click vào ô trống:</Typography>
+            <Tag tone="success">Chế độ điền nhanh</Tag>
+            <Typography variant="body2" sx={{ color: t.muted }}>Chọn môn + GV, rồi bấm vào ô trống:</Typography>
             <TextField select label="Môn học" value={batchSubject} onChange={(e) => handleBatchSubjectChange(e.target.value)}
               size="small" sx={{ minWidth: 170 }}>
               {subjectOptions.map(s => <MenuItem key={s.subjectId} value={s.subjectId}>{s.subjectName}</MenuItem>)}
@@ -353,99 +475,126 @@ export default function ScheduleManagement() {
               size="small" sx={{ minWidth: 200 }}
               disabled={batchSubject === HOMEROOM_ID || batchSubject === CEREMONY_ID}
               helperText={batchSubject === CEREMONY_ID ? 'Chào cờ không cần GV' : batchSubject === HOMEROOM_ID ? 'Tự động: GVCN' : (batchFilteredTeachers.length === 0 ? 'Không có GV dạy môn này' : '')}>
-              {batchFilteredTeachers.map(t => <MenuItem key={t.id} value={t.id}>{t.fullName || t.username} ({t.teacherCode})</MenuItem>)}
+              {batchFilteredTeachers.map(tc => <MenuItem key={tc.id} value={tc.id}>{tc.fullName || tc.username} ({tc.teacherCode})</MenuItem>)}
             </TextField>
-            {batchSaving && <CircularProgress size={20} sx={{ color: '#10B981' }} />}
+            {batchSaving && <CircularProgress size={20} color="success" />}
           </CardContent>
         </Card>
       )}
       {batchDeleteMode && (
-        <Card sx={{ mb: 2, border: '2px solid #FF5252', background: isDark ? '#FF525212' : '#FF525208' }}>
+        <Card sx={{ mb: 2, borderLeft: `3px solid ${t.error}` }}>
           <CardContent sx={{ p: 2, '&:last-child': { pb: 2 }, display: 'flex', alignItems: 'center', gap: 2 }}>
-            <Chip label="CHẾ ĐỘ XÓA NHANH" color="error" size="small" sx={{ fontWeight: 700 }} />
-            <Typography variant="body2" sx={{ color: 'text.secondary' }}>Click vào tiết có sẵn để xóa ngay — không cần xác nhận</Typography>
-            {batchSaving && <CircularProgress size={20} sx={{ color: '#FF5252' }} />}
+            <Tag tone="error">Chế độ xóa nhanh</Tag>
+            <Typography variant="body2" sx={{ color: t.muted }}>Bấm vào tiết có sẵn để xóa ngay — không cần xác nhận</Typography>
+            {batchSaving && <CircularProgress size={20} color="error" />}
           </CardContent>
         </Card>
       )}
 
+      {/* Lưới TKB — trình bày như TKB in của nhà trường */}
       <Card>
         <TableContainer>
-          <Table size="small">
+          <Table size="small" sx={{
+            tableLayout: 'fixed', minWidth: 760,
+            '& th, & td': { borderRight: `1px solid ${t.border}` },
+            '& th:last-of-type, & td:last-of-type': { borderRight: 0 },
+          }}>
             <TableHead>
               <TableRow>
-                <TableCell sx={{ fontWeight: 700, color: 'text.secondary', width: 70 }}>Tiết</TableCell>
+                <TableCell sx={{ width: 64, textAlign: 'center' }}>Tiết</TableCell>
                 {DAYS.map(d => (
-                  <TableCell key={d.value} sx={{ fontWeight: 700, color: 'text.secondary', textAlign: 'center', minWidth: 120 }}>{d.label}</TableCell>
+                  <TableCell key={d.value} sx={{ textAlign: 'center' }}>{d.label}</TableCell>
                 ))}
               </TableRow>
             </TableHead>
             <TableBody>
               {PERIODS.map(p => (
-                <TableRow key={p} hover>
-                  <TableCell sx={{ fontWeight: 600, color: 'text.primary' }}>{p}</TableCell>
+                <TableRow key={p}>
+                  <TableCell className="tabular" sx={{
+                    textAlign: 'center', fontWeight: 600, color: t.muted, backgroundColor: t.subtle,
+                    height: CELL_HEIGHT, p: 0,
+                  }}>
+                    {p}
+                  </TableCell>
                   {DAYS.map(d => {
                     const s = grid[p]?.[d.value];
                     const isHomeroom = s && s.scheduleType === 'HOMEROOM';
                     const isCeremony = s && s.scheduleType === 'CEREMONY';
                     const isSpecial = isHomeroom || isCeremony;
+                    const barColor = !s || isSpecial || subjectIndex[s.subjectId] === undefined
+                      ? 'transparent'
+                      : t.chart[subjectIndex[s.subjectId] % t.chart.length];
                     return (
-                      <TableCell key={d.value} sx={{ textAlign: 'center', p: 0.5 }}>
+                      <TableCell key={d.value} sx={{ textAlign: 'center', p: 0, height: CELL_HEIGHT, verticalAlign: 'middle' }}>
                         {s ? (
                           <Box
                             onClick={() => batchDeleteMode ? handleBatchDeleteClick(s.scheduleId) : null}
                             sx={{
-                              p: 0.5, borderRadius: 1, cursor: batchDeleteMode ? 'pointer' : 'default',
-                              background: isSpecial ? (isDark ? '#F59E0B15' : '#F59E0B08') : (isDark ? '#6C63FF15' : '#6C63FF08'),
-                              position: 'relative', '&:hover .cell-actions': { opacity: 1 },
-                              transition: 'all 0.2s',
+                              height: CELL_HEIGHT, px: 1, display: 'flex', flexDirection: 'column',
+                              justifyContent: 'center', alignItems: 'center',
+                              cursor: batchDeleteMode ? 'pointer' : 'default',
+                              position: 'relative',
+                              borderLeft: `3px solid ${barColor}`,
+                              backgroundColor: isSpecial ? t.subtle : 'transparent',
+                              '&:hover .cell-actions': { opacity: 1 },
                               ...(batchDeleteMode && {
-                                '&:hover': { background: '#FF525230', border: '1px solid #FF5252' },
-                                border: '1px solid transparent',
+                                '&:hover': { backgroundColor: t.errorSoft, outline: `1px solid ${t.error}`, outlineOffset: -1 },
                               }),
                             }}>
-                            <Typography variant="body2" sx={{ fontWeight: 600, color: isCeremony ? '#EF4444' : isHomeroom ? '#F59E0B' : '#6C63FF', fontSize: 13 }}>
-                              {s.subject || (isCeremony ? '🚩 Chào cờ' : '🏫 Sinh hoạt')}
+                            <Typography variant="body2" noWrap sx={{
+                              maxWidth: '100%', fontWeight: 700, fontSize: 13, lineHeight: 1.3,
+                              color: isSpecial ? t.muted : t.ink,
+                              fontStyle: isSpecial ? 'italic' : 'normal',
+                            }}>
+                              {s.subject || (isCeremony ? 'Chào cờ' : 'Sinh hoạt lớp')}
                             </Typography>
-                            <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', fontSize: 11 }}>{isCeremony ? 'Toàn trường' : s.teacherName}</Typography>
+                            <Typography variant="caption" noWrap sx={{ maxWidth: '100%', color: t.muted, display: 'block', fontSize: 11, lineHeight: 1.3 }}>
+                              {isCeremony ? 'Toàn trường' : s.teacherName}
+                            </Typography>
+                            {!isCeremony && (
+                              <Typography variant="caption" noWrap sx={{ maxWidth: '100%', display: 'flex', alignItems: 'center', gap: 0.3, fontSize: 10.5, lineHeight: 1.2, color: s.roomWarnings?.length ? t.warning : (s.roomName ? t.info : t.faint) }}>
+                                {s.roomWarnings?.length > 0 && (
+                                  <Tooltip title={s.roomWarnings.join(' · ')} arrow><WarningAmberRounded sx={{ fontSize: 12 }} /></Tooltip>
+                                )}
+                                {s.roomName ? `P. ${s.roomName}` : 'Chưa xếp phòng'}
+                              </Typography>
+                            )}
                             {!batchDeleteMode && (
                               <Box className="cell-actions" sx={{
                                 position: 'absolute', top: 2, right: 2, opacity: 0,
-                                transition: 'opacity 0.2s', display: 'flex', gap: 0.5,
-                                background: isDark ? 'rgba(30,41,59,0.95)' : 'rgba(255,255,255,0.95)',
-                                borderRadius: 1, p: '2px', boxShadow: '0 2px 8px rgba(0,0,0,0.15)',
+                                transition: 'opacity 0.15s', display: 'flex', gap: 0.25,
+                                backgroundColor: t.paper, border: `1px solid ${t.border}`,
+                                borderRadius: '3px', p: '1px',
                               }}>
                                 <Tooltip title="Sửa" arrow>
                                   <IconButton size="small" onClick={(e) => { e.stopPropagation(); openEdit(s); }}
-                                    sx={{ color: '#6C63FF', p: 0.5 }}><EditRounded sx={{ fontSize: 16 }} /></IconButton>
+                                    sx={{ color: t.primary, p: 0.4 }}><EditRounded sx={{ fontSize: 15 }} /></IconButton>
                                 </Tooltip>
                                 <Tooltip title="Xóa" arrow>
                                   <IconButton size="small" onClick={(e) => { e.stopPropagation(); handleDelete(s.scheduleId); }}
-                                    sx={{ color: '#FF5252', p: 0.5 }}><DeleteRounded sx={{ fontSize: 16 }} /></IconButton>
+                                    sx={{ color: t.error, p: 0.4 }}><DeleteRounded sx={{ fontSize: 15 }} /></IconButton>
                                 </Tooltip>
                               </Box>
                             )}
                             {batchDeleteMode && (
-                              <Box sx={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', opacity: 0, transition: 'opacity 0.2s', '&:hover': { opacity: 1 } }}>
-                                <DeleteRounded sx={{ fontSize: 24, color: '#FF5252' }} />
+                              <Box sx={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', opacity: 0, transition: 'opacity 0.15s', '&:hover': { opacity: 1 } }}>
+                                <DeleteRounded sx={{ fontSize: 22, color: t.error }} />
                               </Box>
                             )}
                           </Box>
                         ) : (
-                          <Tooltip title={batchMode ? `Click để thêm ${batchSubjectLabel}` : 'Click để thêm tiết'} arrow>
+                          <Tooltip title={batchMode ? `Bấm để thêm ${batchSubjectLabel}` : 'Bấm để thêm tiết'} arrow>
                             <Box
                               onClick={() => openAddAtCell(d.value, p)}
                               sx={{
-                                cursor: 'pointer', py: 1.5, borderRadius: 1,
-                                border: `1px dashed ${batchMode ? '#10B981' : '#CBD5E1'}`,
-                                transition: 'all 0.2s',
-                                '&:hover': {
-                                  background: batchMode ? (isDark ? '#10B98120' : '#10B98110') : (isDark ? '#6C63FF15' : '#6C63FF08'),
-                                  borderColor: batchMode ? '#10B981' : '#6C63FF',
-                                },
+                                height: CELL_HEIGHT, cursor: 'pointer',
+                                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                '& .add-icon': { opacity: batchMode ? 0.5 : 0 },
+                                '&:hover': { backgroundColor: batchMode ? t.successSoft : t.subtle },
+                                '&:hover .add-icon': { opacity: 1 },
                               }}
                             >
-                              <AddRounded sx={{ fontSize: 16, color: batchMode ? '#10B981' : 'text.disabled' }} />
+                              <AddRounded className="add-icon" sx={{ fontSize: 16, color: batchMode ? t.success : t.faint }} />
                             </Box>
                           </Tooltip>
                         )}
@@ -462,7 +611,7 @@ export default function ScheduleManagement() {
       {/* Add/Edit Dialog (single mode) */}
       <Dialog open={dialog.open} onClose={() => setDialog({ ...dialog, open: false })} maxWidth="sm" fullWidth>
         <DialogTitle>{dialog.mode === 'add' ? 'Thêm tiết học' : 'Sửa tiết học'}</DialogTitle>
-        <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: '16px !important' }}>
+        <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
           <Box sx={{ display: 'flex', gap: 2 }}>
             <TextField select label="Thứ" value={form.day} onChange={(e) => setForm({ ...form, day: e.target.value })} fullWidth>
               {DAYS.map(d => <MenuItem key={d.value} value={d.value}>{d.label}</MenuItem>)}
@@ -477,13 +626,65 @@ export default function ScheduleManagement() {
           <TextField select label="Giáo viên" value={form.teacherId} onChange={(e) => setForm({ ...form, teacherId: e.target.value })} fullWidth
             disabled={form.subjectId === HOMEROOM_ID || form.subjectId === CEREMONY_ID}
             helperText={form.subjectId === CEREMONY_ID ? 'Chào cờ không cần giáo viên' : form.subjectId === HOMEROOM_ID ? 'Tự động chọn GVCN của lớp' : (dialogFilteredTeachers.length === 0 ? 'Không có giáo viên dạy môn này' : '')}>
-            {dialogFilteredTeachers.map(t => <MenuItem key={t.id} value={t.id}>{t.fullName || t.username} ({t.teacherCode})</MenuItem>)}
+            {dialogFilteredTeachers.map(tc => <MenuItem key={tc.id} value={tc.id}>{tc.fullName || tc.username} ({tc.teacherCode})</MenuItem>)}
           </TextField>
+          {form.subjectId !== CEREMONY_ID && (
+            <TextField select label="Phòng học" value={form.roomId || ''} onChange={(e) => setForm({ ...form, roomId: e.target.value })} fullWidth
+              helperText={freeRoomIds ? 'Phòng đang bận ở tiết này bị khóa. Sai loại phòng hoặc vượt sức chứa chỉ cảnh báo.' : 'Chọn học kỳ để kiểm tra phòng trống'}>
+              <MenuItem value="">Chưa xếp phòng</MenuItem>
+              {rooms.filter(r => r.status === 'ACTIVE' || r.roomId === dialog.data?.roomId).map(r => {
+                const busy = freeRoomIds && !freeRoomIds.has(r.roomId) && r.roomId !== dialog.data?.roomId;
+                const req = subjects.find(x => x.subjectId === form.subjectId)?.requiredRoomType;
+                const mismatch = req && req !== r.type;
+                return (
+                  <MenuItem key={r.roomId} value={r.roomId} disabled={busy}>
+                    {r.name} · {ROOM_TYPES[r.type]} · {r.capacity ?? '?'} chỗ
+                    {busy ? ' — đang bận' : ''}{mismatch ? ` — môn cần ${ROOM_TYPES[req]}` : ''}{r.status !== 'ACTIVE' ? ' — ngưng sử dụng' : ''}
+                  </MenuItem>
+                );
+              })}
+            </TextField>
+          )}
+          {dialog.mode === 'edit' && dialog.data?.roomId && (form.roomId || '') !== dialog.data.roomId && (
+            <TextField label="Lý do đổi phòng" value={form.roomChangeReason || ''} required={!!form.roomId}
+              onChange={(e) => setForm({ ...form, roomChangeReason: e.target.value })} fullWidth />
+          )}
+          {dialog.mode === 'edit' && dialog.data?.roomWarnings?.length > 0 && (
+            <Alert severity="warning">{dialog.data.roomWarnings.join(' · ')}</Alert>
+          )}
+          {dialog.mode === 'edit' && (
+            <Button size="small" startIcon={<HistoryRounded />} onClick={() => openRoomHistory(dialog.data.scheduleId)} sx={{ alignSelf: 'flex-start' }}>
+              Lịch sử phòng của tiết
+            </Button>
+          )}
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setDialog({ ...dialog, open: false })} sx={{ color: 'text.secondary' }}>Hủy</Button>
+          <Button onClick={() => setDialog({ ...dialog, open: false })} sx={{ color: t.muted }}>Hủy</Button>
           <Button onClick={handleSave} variant="contained" disabled={saving} startIcon={saving ? <CircularProgress size={16} /> : <SaveRounded />}>Lưu</Button>
         </DialogActions>
+      </Dialog>
+
+      <Dialog open={!!roomHistory} onClose={() => setRoomHistory(null)} maxWidth="md" fullWidth>
+        <DialogTitle>Lịch sử phòng của tiết</DialogTitle>
+        <DialogContent>
+          {roomHistory?.length === 0 ? <Typography variant="body2" sx={{ color: t.muted }}>Chưa có thay đổi phòng.</Typography> : (
+            <Table size="small">
+              <TableHead><TableRow><TableCell>Thời gian</TableCell><TableCell>Thay đổi</TableCell><TableCell>Hình thức</TableCell><TableCell>Lý do</TableCell><TableCell>Người thực hiện</TableCell></TableRow></TableHead>
+              <TableBody>
+                {roomHistory?.map(h => (
+                  <TableRow key={h.historyId}>
+                    <TableCell sx={{ whiteSpace: 'nowrap' }}>{fmtDateTime(h.changedAt)}</TableCell>
+                    <TableCell>{h.oldRoomName || 'Chưa xếp'} → {h.newRoomName || 'Chưa xếp'}</TableCell>
+                    <TableCell>{{ ASSIGN: 'Xếp phòng', DIRECT_CHANGE: 'Admin đổi trực tiếp', REQUEST: 'Duyệt đề xuất GV' }[h.source]}</TableCell>
+                    <TableCell>{h.reason || '—'}</TableCell>
+                    <TableCell>{h.changedByName || '—'}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </DialogContent>
+        <DialogActions><Button onClick={() => setRoomHistory(null)}>Đóng</Button></DialogActions>
       </Dialog>
     </Box>
   );

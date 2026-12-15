@@ -35,4 +35,11 @@ public class Semester {
 
     @Column(name = "is_current")
     private Boolean isCurrent;
+<<<<<<< HEAD
+=======
+
+    /** Ngày khóa sổ điểm. Sau ngày này GV không thể nhập/sửa điểm. NULL = không khóa. */
+    @Column(name = "grade_lock_date")
+    private LocalDate gradeLockDate;
+>>>>>>> code/unittest
 }

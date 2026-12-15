@@ -1,56 +1,76 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, Fragment, useMemo } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { teacherService } from '../../services/teacherService';
+import { leaveService } from '../../services/featureServices';
 import {
+<<<<<<< HEAD
   Box, Typography, Card, CardContent, Table, TableBody, TableCell, TableContainer,
   TableHead, TableRow, CircularProgress, Alert, Avatar, Chip, Grid, Collapse,
   IconButton, Tooltip, useTheme, TextField, MenuItem,
+=======
+  Box, Typography, Card, Table, TableBody, TableCell, TableContainer,
+  TableHead, TableRow, CircularProgress, Alert, Collapse, Button,
+  IconButton, TextField, MenuItem, Tabs, Tab, InputAdornment, Tooltip,
+>>>>>>> code/unittest
 } from '@mui/material';
 import {
-  HomeRounded, SchoolRounded, KeyboardArrowDownRounded, KeyboardArrowUpRounded,
-  GradeRounded, EmojiEventsRounded,
+  KeyboardArrowDownRounded, GroupsRounded, StarRounded, EmojiEventsRounded, VerifiedRounded,
+  EventNoteRounded, BarChartRounded, MenuBookRounded, WorkspacePremiumRounded, ReportProblemRounded,
+  SearchRounded, ArrowForwardRounded, BadgeOutlined, PersonSearchOutlined, SpaceDashboardOutlined, ViewListOutlined,
 } from '@mui/icons-material';
+import { useTokens, gradeColor } from '../../theme/tokens';
+import { PageHeader, Section, Stat, EmptyState, Tag, BarList } from '../../components/ui';
+import { genderLabel } from '../../constants';
+import PageIcon from '@mui/icons-material/GroupsOutlined';
+import { CONDUCT, RANKS, conductDistribution, fmt1, mean, pct, rankDistribution, rankOf } from './classInsights';
+import { StudentShortList } from './InsightWidgets';
 
 const formatDate = (d) => {
   if (!d) return '—';
   const parts = d.split('-');
-  if (parts.length === 3) return `${parts[2]}/${parts[1]}/${parts[0]}`;
-  return d;
+  return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : d;
 };
+const formatScore = (s) => (s != null ? Number(s).toFixed(1) : '—');
 
-const formatScore = (s) => (s != null ? s.toFixed(1) : '—');
-
-const getScoreColor = (avg) => {
-  if (avg == null) return 'text.secondary';
-  if (avg >= 8) return '#10B981';
-  if (avg >= 6.5) return '#6C63FF';
-  if (avg >= 5) return '#F59E0B';
-  return '#FF6584';
-};
-
-const getRank = (avg) => {
-  if (avg == null) return null;
-  if (avg >= 8) return 'Giỏi';
-  if (avg >= 6.5) return 'Khá';
-  if (avg >= 5) return 'Trung Bình';
-  return 'Yếu';
-};
-
+/**
+ * Lớp chủ nhiệm.
+ * - Tổng quan: số liệu lớp, phân bố học lực, điểm TB theo môn, hạnh kiểm, học sinh tiêu biểu / cần quan tâm.
+ * - Chi tiết: danh sách đầy đủ, tìm kiếm, bảng điểm từng em, mở trang chi tiết / hồ sơ học sinh.
+ */
 export default function TeacherHomeroom() {
+  const t = useTokens();
+  const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
+  const view = params.get('view') === 'detail' ? 'detail' : 'overview';
   const [homeroomClass, setHomeroomClass] = useState(null);
   const [students, setStudents] = useState([]);
   const [grades, setGrades] = useState([]);
+  const [conducts, setConducts] = useState([]);
+  const [pendingLeaves, setPendingLeaves] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [noHomeroom, setNoHomeroom] = useState(false);
   const [expandedId, setExpandedId] = useState(null);
   const [semesters, setSemesters] = useState([]);
   const [selectedSemester, setSelectedSemester] = useState('');
+<<<<<<< HEAD
 
   const loadGrades = async (semId) => {
     try {
       const grs = await teacherService.getHomeroomGrades(semId || undefined);
       setGrades(grs);
     } catch { /* ignore */ }
+=======
+  const [query, setQuery] = useState('');
+
+  const loadSemesterData = async (semId) => {
+    const [grs, cds] = await Promise.all([
+      teacherService.getHomeroomGrades(semId || undefined).catch(() => []),
+      teacherService.listHomeroomConduct(semId || undefined).catch(() => []),
+    ]);
+    setGrades(grs || []);
+    setConducts(cds || []);
+>>>>>>> code/unittest
   };
 
   useEffect(() => {
@@ -62,19 +82,28 @@ export default function TeacherHomeroom() {
           teacherService.getSemesters(),
         ]);
         setSemesters(sems);
+<<<<<<< HEAD
         const current = sems.find(s => s.isCurrent);
+=======
+        const current = sems.find((s) => s.isCurrent);
+>>>>>>> code/unittest
         if (current) setSelectedSemester(current.id);
 
         const teacherName = profile.fullName || profile.username;
-        const found = classrooms.find((c) => c.homeroomTeacher === teacherName);
+        const found = classrooms.find((c) => c.homeroomTeacherId != null && c.homeroomTeacherId === profile.id)
+          || classrooms.find((c) => c.homeroomTeacher === teacherName);
         if (found) {
           setHomeroomClass(found);
-          const [sts, grs] = await Promise.all([
+          const [sts] = await Promise.all([
             teacherService.getStudentsByClass(found.classId),
+<<<<<<< HEAD
             teacherService.getHomeroomGrades(current?.id || undefined),
+=======
+            loadSemesterData(current?.id),
+>>>>>>> code/unittest
           ]);
           setStudents(sts);
-          setGrades(grs);
+          leaveService.reviewQueue('PENDING').then((l) => setPendingLeaves(l.length)).catch(() => setPendingLeaves(null));
         } else {
           setNoHomeroom(true);
         }
@@ -88,6 +117,7 @@ export default function TeacherHomeroom() {
 
   const handleSemesterChange = async (semId) => {
     setSelectedSemester(semId);
+<<<<<<< HEAD
     await loadGrades(semId);
   };
 
@@ -97,23 +127,66 @@ export default function TeacherHomeroom() {
     if (!gradesByStudent[g.studentId]) gradesByStudent[g.studentId] = [];
     gradesByStudent[g.studentId].push(g);
   });
+=======
+    await loadSemesterData(semId);
+  };
+  const setView = (v) => {
+    const next = new URLSearchParams(params);
+    next.set('view', v);
+    setParams(next, { replace: true });
+  };
+>>>>>>> code/unittest
 
-  const toggleExpand = (id) => setExpandedId(expandedId === id ? null : id);
+  // ── Tổng hợp theo học sinh ──
+  const rows = useMemo(() => {
+    const byStudent = {};
+    grades.forEach((g) => { (byStudent[g.studentId] ||= []).push(g); });
+    const conductOf = Object.fromEntries(conducts.map((c) => [c.studentId, c.rating]));
+    return students.map((s) => {
+      const list = byStudent[s.studentId] || [];
+      const avg = mean(list.map((g) => g.averageScore));
+      return {
+        ...s, name: s.fullName || s.username, grades: list, avg, rank: rankOf(avg),
+        weakSubjects: list.filter((g) => g.averageScore != null && g.averageScore < 5).map((g) => g.subjectName),
+        conduct: conductOf[s.studentId] || null,
+      };
+    });
+  }, [students, grades, conducts]);
 
   if (loading) return (
     <Box sx={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', p: 8, gap: 2 }}>
-      <CircularProgress sx={{ color: '#FF6584' }} size={48} />
-      <Typography variant="body2" sx={{ color: 'text.secondary' }}>Đang tải dữ liệu lớp chủ nhiệm...</Typography>
+      <CircularProgress size={32} />
+      <Typography variant="body2" sx={{ color: t.muted }}>Đang tải dữ liệu lớp chủ nhiệm...</Typography>
     </Box>
   );
 
+  const currentSem = semesters.find((s) => s.id === selectedSemester);
+  const subtitle = homeroomClass
+    ? `Lớp ${homeroomClass.classroomName}${currentSem ? ` · ${currentSem.name} — ${currentSem.academicYearName}` : ''}`
+    : 'Không có lớp chủ nhiệm';
+  const openStudent = (id) => navigate(`/teacher/students/${id}`);
+
   return (
-    <Box sx={{
-      '@keyframes slideUp': { from: { opacity: 0, transform: 'translateY(20px)' }, to: { opacity: 1, transform: 'none' } },
-      animation: 'slideUp 0.5s ease-out',
-    }}>
+    <Box>
+      <PageHeader icon={<PageIcon />}
+        overline="Giáo viên · Lớp chủ nhiệm"
+        title="Lớp chủ nhiệm"
+        subtitle={subtitle}
+        actions={semesters.length > 0 && !noHomeroom && (
+          <TextField select label="Học kỳ" value={selectedSemester} size="small"
+            onChange={(e) => handleSemesterChange(e.target.value)} sx={{ minWidth: 220 }}>
+            {semesters.map((s) => (
+              <MenuItem key={s.id} value={s.id}>
+                {s.name} — {s.academicYearName}{s.isCurrent ? ' (hiện tại)' : ''}
+              </MenuItem>
+            ))}
+          </TextField>
+        )}
+      />
+
       {error && <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError('')}>{error}</Alert>}
 
+<<<<<<< HEAD
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 3, flexWrap: 'wrap' }}>
         <Avatar sx={{ width: 52, height: 52, background: 'linear-gradient(135deg, #FF6584, #FF8FA3)', boxShadow: '0 4px 20px rgba(255,101,132,0.3)' }}>
           <HomeRounded sx={{ fontSize: 28 }} />
@@ -138,190 +211,256 @@ export default function TeacherHomeroom() {
         )}
       </Box>
 
+=======
+>>>>>>> code/unittest
       {noHomeroom ? (
-        <Card sx={{ textAlign: 'center', py: 8, px: 4 }}>
-          <CardContent>
-            <Avatar sx={{ width: 80, height: 80, mx: 'auto', mb: 3, backgroundColor: '#FF658422', color: '#FF6584' }}>
-              <HomeRounded sx={{ fontSize: 40 }} />
-            </Avatar>
-            <Typography variant="h6" sx={{ color: 'text.primary', fontWeight: 600, mb: 1 }}>
-              Bạn đang không chủ nhiệm lớp nào
-            </Typography>
-            <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-              Hiện tại bạn chưa được phân công làm giáo viên chủ nhiệm.
-            </Typography>
-          </CardContent>
+        <Card>
+          <EmptyState title="Bạn đang không chủ nhiệm lớp nào" hint="Hiện tại bạn chưa được phân công làm giáo viên chủ nhiệm." />
         </Card>
       ) : (
         <>
-          {/* Class info card */}
-          <Box sx={{ display: 'flex', gap: 2, mb: 3, flexWrap: 'wrap' }}>
-            {[
-              { label: 'Lớp', value: homeroomClass?.classroomName, icon: <HomeRounded sx={{ fontSize: 20 }} />, color: '#FF6584', delay: '0s' },
-              { label: 'Sĩ số', value: `${homeroomClass?.studentCount ?? students.length}/${homeroomClass?.maxStudents || '—'}`, icon: <SchoolRounded sx={{ fontSize: 20 }} />, color: '#6C63FF', delay: '0.1s' },
-              { label: 'Vai trò', value: 'GVCN', icon: <EmojiEventsRounded sx={{ fontSize: 20 }} />, color: '#10B981', delay: '0.2s', isChip: true },
-            ].map(c => (
-              <Card key={c.label} sx={{ flex: '1 1 160px', borderRadius: 3, animation: `slideUp 0.5s ease-out ${c.delay} both`, transition: 'all 0.3s', border: '1px solid', borderColor: `${c.color}25`, '&:hover': { transform: 'translateY(-2px)', boxShadow: `0 4px 20px ${c.color}20` } }}>
-                <CardContent sx={{ p: 2, '&:last-child': { pb: 2 }, display: 'flex', alignItems: 'center', gap: 1.5 }}>
-                  <Avatar sx={{ width: 40, height: 40, background: `${c.color}15`, color: c.color }}>{c.icon}</Avatar>
-                  <Box>
-                    <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em', fontSize: '0.65rem', display: 'block', lineHeight: 1.2 }}>{c.label}</Typography>
-                    {c.isChip ? (
-                      <Chip label={c.value} size="small" sx={{ mt: 0.25, fontWeight: 700, height: 24, fontSize: '0.75rem', backgroundColor: `${c.color}18`, color: c.color, border: `1px solid ${c.color}30` }} />
-                    ) : (
-                      <Typography variant="h5" sx={{ fontWeight: 800, color: c.color, lineHeight: 1.1 }}>{c.value}</Typography>
-                    )}
-                  </Box>
-                </CardContent>
-              </Card>
-            ))}
-          </Box>
+          {currentSem?.isGradeLocked && (
+            <Alert severity="info" variant="outlined" sx={{ mb: 2, borderColor: t.border, color: t.ink, backgroundColor: t.paper }}>
+              {currentSem.name} — {currentSem.academicYearName} đã khóa sổ điểm
+              {currentSem.gradeLockDate ? ` (từ ngày ${formatDate(currentSem.gradeLockDate)})` : ''}.
+            </Alert>
+          )}
 
-          {/* Student list with expandable grades */}
-          <Typography variant="h6" sx={{ color: 'text.primary', fontWeight: 600, mb: 2, display: 'flex', alignItems: 'center', gap: 1 }}>
-            <SchoolRounded sx={{ color: '#6C63FF' }} /> Danh sách học sinh ({students.length})
-          </Typography>
-          <Typography variant="body2" sx={{ color: 'text.secondary', mb: 2 }}>
-            Bấm vào học sinh để xem bảng điểm chi tiết
-          </Typography>
+          <Tabs value={view} onChange={(_, v) => setView(v)} sx={{ mb: 2.25 }}>
+            <Tab value="overview" icon={<SpaceDashboardOutlined fontSize="small" />} iconPosition="start" label="Tổng quan" />
+            <Tab value="detail" icon={<ViewListOutlined fontSize="small" />} iconPosition="start" label="Chi tiết" />
+          </Tabs>
 
-          <Card>
-            <TableContainer>
-              <Table>
-                <TableHead>
-                  <TableRow>
-                    <TableCell sx={{ color: 'text.secondary', fontWeight: 600, width: 40 }}></TableCell>
-                    <TableCell sx={{ color: 'text.secondary', fontWeight: 600 }}>STT</TableCell>
-                    <TableCell sx={{ color: 'text.secondary', fontWeight: 600 }}>Mã HS</TableCell>
-                    <TableCell sx={{ color: 'text.secondary', fontWeight: 600 }}>Họ và Tên</TableCell>
-                    <TableCell sx={{ color: 'text.secondary', fontWeight: 600 }}>Ngày sinh</TableCell>
-                    <TableCell sx={{ color: 'text.secondary', fontWeight: 600 }}>Giới tính</TableCell>
-                    <TableCell sx={{ color: 'text.secondary', fontWeight: 600 }} align="center">Xếp loại</TableCell>
-                  </TableRow>
-                </TableHead>
-                <TableBody>
-                  {students.length === 0 ? (
-                    <TableRow><TableCell colSpan={7} align="center" sx={{ py: 6, color: 'text.secondary' }}>Lớp chưa có học sinh</TableCell></TableRow>
-                  ) : (
-                    students.map((s, idx) => {
-                      const studentGrades = gradesByStudent[s.studentId] || [];
-                      const validAvgs = studentGrades.filter(g => g.averageScore != null).map(g => g.averageScore);
-                      const overallAvg = validAvgs.length > 0 ? validAvgs.reduce((a, b) => a + b, 0) / validAvgs.length : null;
-                      const isExpanded = expandedId === s.studentId;
-                      const rank = getRank(overallAvg);
-
-                      return (
-                        <>
-                          <TableRow
-                            key={s.studentId}
-                            hover
-                            onClick={() => toggleExpand(s.studentId)}
-                            sx={{
-                              cursor: 'pointer',
-                              animation: `slideUp 0.4s ease-out ${0.3 + idx * 0.04}s both`,
-                              transition: 'all 0.25s ease',
-                              backgroundColor: isExpanded ? 'action.selected' : 'transparent',
-                              '&:hover': { backgroundColor: 'action.hover' },
-                            }}
-                          >
-                            <TableCell sx={{ px: 1 }}>
-                              <IconButton size="small" sx={{ color: 'text.secondary', transition: 'transform 0.2s ease', transform: isExpanded ? 'rotate(180deg)' : 'rotate(0deg)' }}>
-                                <KeyboardArrowDownRounded />
-                              </IconButton>
-                            </TableCell>
-                            <TableCell sx={{ color: 'text.secondary' }}>{idx + 1}</TableCell>
-                            <TableCell sx={{ color: 'text.secondary' }}>{s.studentCode || '—'}</TableCell>
-                            <TableCell>
-                              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-                                <Avatar sx={{ width: 32, height: 32, fontSize: 14, backgroundColor: '#6C63FF22', color: '#6C63FF' }}>
-                                  {(s.fullName || s.username)?.charAt(0)?.toUpperCase() || 'S'}
-                                </Avatar>
-                                <Typography sx={{ color: 'text.primary', fontWeight: 500 }}>{s.fullName || s.username}</Typography>
-                              </Box>
-                            </TableCell>
-                            <TableCell sx={{ color: 'text.secondary' }}>{formatDate(s.dateOfBirth)}</TableCell>
-                            <TableCell sx={{ color: 'text.secondary' }}>{s.gender === 'MALE' ? 'Nam' : s.gender === 'FEMALE' ? 'Nữ' : '—'}</TableCell>
-                            <TableCell align="center">
-                              {overallAvg != null ? (
-                                <Chip
-                                  label={`${overallAvg.toFixed(1)} — ${rank}`}
-                                  size="small"
-                                  icon={overallAvg >= 8 ? <EmojiEventsRounded sx={{ fontSize: 14, color: `${getScoreColor(overallAvg)} !important` }} /> : undefined}
-                                  sx={{
-                                    fontWeight: 700, fontSize: '0.75rem',
-                                    backgroundColor: `${getScoreColor(overallAvg)}14`,
-                                    color: getScoreColor(overallAvg),
-                                    border: `1px solid ${getScoreColor(overallAvg)}30`,
-                                  }}
-                                />
-                              ) : (
-                                <Typography variant="caption" sx={{ color: 'text.secondary' }}>—</Typography>
-                              )}
-                            </TableCell>
-                          </TableRow>
-
-                          {/* Expandable grades section */}
-                          <TableRow key={`${s.studentId}-grades`}>
-                            <TableCell colSpan={7} sx={{ p: 0, borderBottom: isExpanded ? undefined : 'none' }}>
-                              <Collapse in={isExpanded} timeout="auto" unmountOnExit>
-                                <Box sx={{
-                                  px: 3, py: 2, mx: 2, mb: 2, mt: 0.5,
-                                  borderRadius: 2,
-                                  backgroundColor: 'action.hover',
-                                }}>
-                                  {studentGrades.length === 0 ? (
-                                    <Box sx={{ textAlign: 'center', py: 3 }}>
-                                      <GradeRounded sx={{ fontSize: 36, color: 'text.secondary', opacity: 0.4, mb: 1 }} />
-                                      <Typography variant="body2" sx={{ color: 'text.secondary' }}>Chưa có dữ liệu điểm cho học sinh này</Typography>
-                                    </Box>
-                                  ) : (
-                                    <>
-                                      <Typography variant="subtitle2" sx={{ color: 'text.primary', fontWeight: 700, mb: 1.5, display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                                        <GradeRounded sx={{ fontSize: 18, color: '#6C63FF' }} />
-                                        Bảng điểm — {s.fullName || s.username}
-                                      </Typography>
-                                      <Table size="small">
-                                        <TableHead>
-                                          <TableRow>
-                                            <TableCell sx={{ color: 'text.secondary', fontWeight: 600, fontSize: '0.8rem' }}>Môn học</TableCell>
-                                            <TableCell align="center" sx={{ color: 'text.secondary', fontWeight: 600, fontSize: '0.8rem' }}>Thường Xuyên 1</TableCell>
-                                            <TableCell align="center" sx={{ color: 'text.secondary', fontWeight: 600, fontSize: '0.8rem' }}>Thường Xuyên 2</TableCell>
-                                            <TableCell align="center" sx={{ color: 'text.secondary', fontWeight: 600, fontSize: '0.8rem' }}>Giữa Kỳ</TableCell>
-                                            <TableCell align="center" sx={{ color: 'text.secondary', fontWeight: 600, fontSize: '0.8rem' }}>Cuối Kỳ</TableCell>
-                                            <TableCell align="center" sx={{ color: 'text.secondary', fontWeight: 600, fontSize: '0.8rem' }}>Trung Bình</TableCell>
-                                          </TableRow>
-                                        </TableHead>
-                                        <TableBody>
-                                          {studentGrades.map((g) => (
-                                            <TableRow key={g.gradeId} hover>
-                                              <TableCell sx={{ color: 'text.primary', fontWeight: 500, fontSize: '0.85rem' }}>{g.subjectName}</TableCell>
-                                              <TableCell align="center" sx={{ color: 'text.secondary', fontSize: '0.85rem' }}>{formatScore(g.oralScore)}</TableCell>
-                                              <TableCell align="center" sx={{ color: 'text.secondary', fontSize: '0.85rem' }}>{formatScore(g.quiz15Score)}</TableCell>
-                                              <TableCell align="center" sx={{ color: 'text.secondary', fontSize: '0.85rem' }}>{formatScore(g.midtermScore)}</TableCell>
-                                              <TableCell align="center" sx={{ color: 'text.secondary', fontSize: '0.85rem' }}>{formatScore(g.finalScore)}</TableCell>
-                                              <TableCell align="center" sx={{ fontWeight: 700, fontSize: '0.85rem', color: getScoreColor(g.averageScore) }}>
-                                                {formatScore(g.averageScore)}
-                                              </TableCell>
-                                            </TableRow>
-                                          ))}
-                                        </TableBody>
-                                      </Table>
-                                    </>
-                                  )}
-                                </Box>
-                              </Collapse>
-                            </TableCell>
-                          </TableRow>
-                        </>
-                      );
-                    })
-                  )}
-                </TableBody>
-              </Table>
-            </TableContainer>
-          </Card>
+          {view === 'overview'
+            ? <HomeroomOverview rows={rows} homeroomClass={homeroomClass} grades={grades} pendingLeaves={pendingLeaves}
+                onOpen={openStudent} onShowDetail={() => setView('detail')} navigate={navigate} />
+            : <HomeroomDetail rows={rows} query={query} setQuery={setQuery} expandedId={expandedId}
+                setExpandedId={setExpandedId} navigate={navigate} />}
         </>
       )}
     </Box>
+  );
+}
+
+/* ═══════════════ TỔNG QUAN ═══════════════ */
+function HomeroomOverview({ rows, homeroomClass, grades, pendingLeaves, onOpen, onShowDetail, navigate }) {
+  const t = useTokens();
+  const averages = rows.map((r) => r.avg);
+  const graded = rows.filter((r) => r.avg != null);
+  const classAvg = mean(averages);
+  const goodCount = graded.filter((r) => r.avg >= 6.5).length;
+  const males = rows.filter((r) => r.gender === 'MALE' || r.gender === 0).length;
+  const females = rows.filter((r) => r.gender === 'FEMALE' || r.gender === 1).length;
+  const conductTot = rows.filter((r) => r.conduct === 'TOT').length;
+  const conductDone = rows.filter((r) => r.conduct).length;
+
+  // Điểm TB theo môn của cả lớp
+  const bySubject = {};
+  grades.forEach((g) => { if (g.averageScore != null) (bySubject[g.subjectName] ||= []).push(g.averageScore); });
+  const subjectItems = Object.entries(bySubject)
+    .map(([name, list]) => ({ label: name, value: mean(list) }))
+    .sort((a, b) => b.value - a.value)
+    .map((s) => ({ ...s, display: fmt1(s.value), color: rankOf(s.value)?.color }));
+
+  const top = [...graded].sort((a, b) => b.avg - a.avg).slice(0, 5).map((r) => ({
+    id: r.studentId, name: r.name, code: r.studentCode, value: fmt1(r.avg), tone: r.rank?.tone, note: r.rank?.label,
+  }));
+  const attention = rows
+    .filter((r) => (r.avg != null && r.avg < 5) || r.weakSubjects.length > 0 || r.conduct === 'TB' || r.conduct === 'YEU')
+    .sort((a, b) => (a.avg ?? 10) - (b.avg ?? 10))
+    .slice(0, 6)
+    .map((r) => ({
+      id: r.studentId, name: r.name, code: r.studentCode, value: fmt1(r.avg), tone: r.rank?.tone || 'muted',
+      note: [
+        r.weakSubjects.length ? `Dưới 5: ${r.weakSubjects.slice(0, 3).join(', ')}${r.weakSubjects.length > 3 ? '…' : ''}` : null,
+        r.conduct === 'TB' || r.conduct === 'YEU' ? `Hạnh kiểm ${CONDUCT[r.conduct].label}` : null,
+      ].filter(Boolean).join(' · '),
+    }));
+
+  return (
+    <Box sx={{ display: 'grid', gap: 2 }}>
+      <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', md: 'repeat(3, minmax(0, 1fr))', xl: 'repeat(5, minmax(0, 1fr))' } }}>
+        <Stat icon={<GroupsRounded />} tone="primary" label="Sĩ số"
+          value={`${rows.length}${homeroomClass?.maxStudents ? `/${homeroomClass.maxStudents}` : ''}`}
+          note={`${males} nam · ${females} nữ`} />
+        <Stat icon={<StarRounded />} tone="warning" label="Điểm TB của lớp" value={fmt1(classAvg)}
+          note={classAvg != null ? `Xếp loại ${rankOf(classAvg)?.label}` : 'Chưa có điểm'} />
+        <Stat icon={<EmojiEventsRounded />} tone="success" label="Tỉ lệ Khá - Giỏi"
+          value={graded.length ? `${pct(goodCount, graded.length)}%` : '—'} note={`${goodCount}/${graded.length} học sinh có điểm`} />
+        <Stat icon={<VerifiedRounded />} tone="accent" label="Hạnh kiểm Tốt" value={`${conductTot}/${rows.length}`}
+          note={conductDone < rows.length ? `${rows.length - conductDone} em chưa đánh giá` : 'Đã đánh giá đủ'} />
+        <Box role="button" tabIndex={0} onClick={() => navigate('/teacher/leave?tab=review')}
+          onKeyDown={(e) => { if (e.key === 'Enter') navigate('/teacher/leave?tab=review'); }}
+          sx={{ cursor: 'pointer', gridColumn: { xs: '1 / -1', md: 'auto' } }}>
+          <Stat icon={<EventNoteRounded />} tone="error" label="Đơn nghỉ chờ duyệt"
+            value={pendingLeaves ?? '—'} note="Bấm để xử lý đơn" />
+        </Box>
+      </Box>
+
+      <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', md: 'repeat(2, minmax(0, 1fr))', lg: 'repeat(3, minmax(0, 1fr))' } }}>
+        <Section title="Phân bố học lực" icon={<BarChartRounded />} sx={{ height: '100%' }}>
+          <BarList items={rankDistribution(averages)} max={Math.max(1, rows.length)} />
+          <Typography variant="caption" sx={{ color: t.faint, display: 'block', mt: 1.5 }}>
+            Theo điểm trung bình các môn: Giỏi ≥ {RANKS[0].min} · Khá ≥ {RANKS[1].min} · TB ≥ {RANKS[2].min}.
+          </Typography>
+        </Section>
+        <Section title="Điểm TB theo môn" icon={<MenuBookRounded />} sx={{ height: '100%' }}>
+          <BarList items={subjectItems} max={10} emptyText="Chưa có điểm môn nào" />
+        </Section>
+        <Section title="Hạnh kiểm" icon={<VerifiedRounded />} iconColor="#8B4FD8" sx={{ height: '100%' }}
+          actions={<Button size="small" endIcon={<ArrowForwardRounded />} onClick={() => navigate('/teacher/conduct')}>Đánh giá</Button>}>
+          <BarList items={conductDistribution(rows.map((r) => r.conduct))} max={Math.max(1, rows.length)} />
+        </Section>
+      </Box>
+
+      <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', md: 'repeat(2, minmax(0, 1fr))' } }}>
+        <StudentShortList title="Học sinh tiêu biểu" icon={<WorkspacePremiumRounded />} iconColor="#F5A524"
+          items={top} onOpen={onOpen} emptyText="Chưa có điểm để xếp hạng." />
+        <StudentShortList title="Học sinh cần quan tâm" icon={<ReportProblemRounded />} iconColor="#D93D42"
+          items={attention} onOpen={onOpen} emptyText="Không có học sinh dưới trung bình hay hạnh kiểm yếu." />
+      </Box>
+
+      <Box sx={{ textAlign: 'center' }}>
+        <Button variant="outlined" endIcon={<ArrowForwardRounded />} onClick={onShowDetail}>
+          Xem danh sách chi tiết {rows.length} học sinh
+        </Button>
+      </Box>
+    </Box>
+  );
+}
+
+/* ═══════════════ CHI TIẾT ═══════════════ */
+function HomeroomDetail({ rows, query, setQuery, expandedId, setExpandedId, navigate }) {
+  const t = useTokens();
+  const q = query.trim().toLowerCase();
+  const filtered = q ? rows.filter((r) => `${r.name} ${r.studentCode || ''}`.toLowerCase().includes(q)) : rows;
+  const ruledTable = {
+    '& .MuiTableCell-root': { borderRight: `1px solid ${t.border}` },
+    '& .MuiTableCell-root:last-of-type': { borderRight: 0 },
+  };
+
+  return (
+    <Section
+      title={`Danh sách học sinh (${filtered.length}${q ? `/${rows.length}` : ''})`}
+      subtitle="Mở mũi tên để xem bảng điểm; dùng nút bên phải để xem chi tiết học tập hoặc hồ sơ học sinh"
+      noPadding
+      actions={
+        <TextField size="small" placeholder="Tìm tên, mã học sinh" value={query} onChange={(e) => setQuery(e.target.value)}
+          InputProps={{ startAdornment: <InputAdornment position="start"><SearchRounded fontSize="small" /></InputAdornment> }}
+          sx={{ minWidth: 240 }} />
+      }
+    >
+      <TableContainer>
+        <Table sx={ruledTable}>
+          <TableHead>
+            <TableRow>
+              <TableCell sx={{ width: 40, px: 1 }} />
+              <TableCell align="center" sx={{ width: 56 }}>STT</TableCell>
+              <TableCell>Mã HS</TableCell>
+              <TableCell>Họ và tên</TableCell>
+              <TableCell align="center">Ngày sinh</TableCell>
+              <TableCell align="center">Giới tính</TableCell>
+              <TableCell align="center">Học lực</TableCell>
+              <TableCell align="center">Hạnh kiểm</TableCell>
+              <TableCell align="center" sx={{ width: 96 }}>Thao tác</TableCell>
+            </TableRow>
+          </TableHead>
+          <TableBody>
+            {filtered.length === 0 ? (
+              <TableRow><TableCell colSpan={9} align="center" sx={{ py: 6, color: t.muted }}>
+                {rows.length ? 'Không tìm thấy học sinh phù hợp' : 'Lớp chưa có học sinh'}
+              </TableCell></TableRow>
+            ) : filtered.map((s, idx) => {
+              const isExpanded = expandedId === s.studentId;
+              return (
+                <Fragment key={s.studentId}>
+                  <TableRow hover onClick={() => setExpandedId(isExpanded ? null : s.studentId)}
+                    sx={{ cursor: 'pointer', backgroundColor: isExpanded ? t.primarySoft : 'transparent' }}>
+                    <TableCell sx={{ px: 1 }}>
+                      <IconButton size="small" aria-label="Xem bảng điểm" sx={{ color: t.muted, transform: isExpanded ? 'rotate(180deg)' : 'none' }}>
+                        <KeyboardArrowDownRounded fontSize="small" />
+                      </IconButton>
+                    </TableCell>
+                    <TableCell align="center" className="tabular" sx={{ color: t.muted }}>{idx + 1}</TableCell>
+                    <TableCell className="tabular" sx={{ color: t.muted }}>{s.studentCode || '—'}</TableCell>
+                    <TableCell sx={{ color: t.ink, fontWeight: 500 }}>{s.name}</TableCell>
+                    <TableCell align="center" className="tabular" sx={{ color: t.muted }}>{formatDate(s.dateOfBirth)}</TableCell>
+                    <TableCell align="center" sx={{ color: t.muted }}>{genderLabel(s.gender)}</TableCell>
+                    <TableCell align="center">
+                      {s.avg != null
+                        ? <Tag tone={s.rank?.tone}><span className="tabular">{s.avg.toFixed(1)}</span>&nbsp;— {s.rank?.label}</Tag>
+                        : <Typography variant="caption" sx={{ color: t.faint }}>—</Typography>}
+                    </TableCell>
+                    <TableCell align="center">
+                      {s.conduct
+                        ? <Tag tone={CONDUCT[s.conduct]?.tone}>{CONDUCT[s.conduct]?.label || s.conduct}</Tag>
+                        : <Typography variant="caption" sx={{ color: t.faint }}>Chưa đánh giá</Typography>}
+                    </TableCell>
+                    <TableCell align="center" sx={{ whiteSpace: 'nowrap' }} onClick={(e) => e.stopPropagation()}>
+                      <Tooltip title="Chi tiết học tập">
+                        <IconButton size="small" onClick={() => navigate(`/teacher/students/${s.studentId}`)} sx={{ color: t.primary }}>
+                          <PersonSearchOutlined fontSize="small" />
+                        </IconButton>
+                      </Tooltip>
+                      <Tooltip title="Hồ sơ học sinh">
+                        <IconButton size="small" onClick={() => navigate(`/teacher/students/${s.studentId}/profile`)} sx={{ color: t.primary }}>
+                          <BadgeOutlined fontSize="small" />
+                        </IconButton>
+                      </Tooltip>
+                    </TableCell>
+                  </TableRow>
+
+                  <TableRow>
+                    <TableCell colSpan={9} sx={{ p: 0, borderBottom: isExpanded ? undefined : 'none' }}>
+                      <Collapse in={isExpanded} timeout="auto" unmountOnExit>
+                        <Box sx={{ px: 3, py: 2, backgroundColor: t.subtle }}>
+                          {s.grades.length === 0 ? (
+                            <EmptyState title="Chưa có dữ liệu điểm cho học sinh này" sx={{ py: 3 }} />
+                          ) : (
+                            <>
+                              <Typography variant="h6" sx={{ color: t.ink, fontSize: '0.95rem', mb: 1.25 }}>
+                                Bảng điểm — {s.name}
+                              </Typography>
+                              <Box sx={{ border: `1px solid ${t.border}`, borderRadius: 2, overflow: 'hidden', backgroundColor: t.paper }}>
+                                <Table size="small" sx={ruledTable}>
+                                  <TableHead>
+                                    <TableRow>
+                                      <TableCell>Môn học</TableCell>
+                                      <TableCell align="center">TX 1</TableCell>
+                                      <TableCell align="center">TX 2</TableCell>
+                                      <TableCell align="center">Giữa kỳ</TableCell>
+                                      <TableCell align="center">Cuối kỳ</TableCell>
+                                      <TableCell align="center">TB môn</TableCell>
+                                    </TableRow>
+                                  </TableHead>
+                                  <TableBody>
+                                    {s.grades.map((g) => (
+                                      <TableRow key={g.gradeId}>
+                                        <TableCell sx={{ color: t.ink, fontWeight: 500 }}>{g.subjectName}</TableCell>
+                                        <TableCell align="center" className="tabular">{formatScore(g.oralScore)}</TableCell>
+                                        <TableCell align="center" className="tabular">{formatScore(g.quiz15Score)}</TableCell>
+                                        <TableCell align="center" className="tabular">{formatScore(g.midtermScore)}</TableCell>
+                                        <TableCell align="center" className="tabular">{formatScore(g.finalScore)}</TableCell>
+                                        <TableCell align="center" className="tabular" sx={{ fontWeight: 700, color: gradeColor(g.averageScore, t) }}>
+                                          {formatScore(g.averageScore)}
+                                        </TableCell>
+                                      </TableRow>
+                                    ))}
+                                  </TableBody>
+                                </Table>
+                              </Box>
+                            </>
+                          )}
+                        </Box>
+                      </Collapse>
+                    </TableCell>
+                  </TableRow>
+                </Fragment>
+              );
+            })}
+          </TableBody>
+        </Table>
+      </TableContainer>
+    </Section>
   );
 }

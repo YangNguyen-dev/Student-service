@@ -120,6 +120,34 @@ public class TeacherController {
     public List<GradeResponse> getHomeroomGrades(Authentication authentication,
                                                    @RequestParam(required = false) Long semesterId) {
         return teacherService.getHomeroomGrades(getUserId(authentication), semesterId).stream()
+<<<<<<< HEAD
+=======
+                .map(userMapper::toGradeResponse)
+                .collect(Collectors.toList());
+    }
+
+    // 🔹 Lấy danh sách học kỳ (cho filter)
+    @GetMapping("/semesters")
+    public List<SemesterResponse> getSemesters() {
+        return semesterRepository.findAllByOrderByAcademicYear_NameDescNameAsc().stream()
+                .map(userMapper::toSemesterResponse)
+                .collect(Collectors.toList());
+    }
+
+    // 🔹 Xem hồ sơ chi tiết của 1 học sinh (phải dạy hoặc chủ nhiệm lớp của HS)
+    @GetMapping("/students/{studentId}")
+    public StudentResponse getStudentProfile(Authentication authentication, @PathVariable Long studentId) {
+        return userMapper.toStudentResponse(
+                teacherService.getStudentProfile(getUserId(authentication), studentId));
+    }
+
+    // 🔹 Xem điểm của 1 học sinh theo học kỳ
+    @GetMapping("/students/{studentId}/grades")
+    public List<GradeResponse> getStudentGrades(Authentication authentication,
+                                                 @PathVariable Long studentId,
+                                                 @RequestParam(required = false) Long semesterId) {
+        return teacherService.getStudentGrades(getUserId(authentication), studentId, semesterId).stream()
+>>>>>>> code/unittest
                 .map(userMapper::toGradeResponse)
                 .collect(Collectors.toList());
     }

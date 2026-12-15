@@ -31,6 +31,35 @@ export const adminService = {
     return res.data;
   },
 
+  /** Khóa tài khoản (ban) */
+  async banUser(userId) {
+    const res = await api.put(`/admin/users/${userId}/ban`);
+    return res.data;
+  },
+
+  /** Mở khóa tài khoản */
+  async unbanUser(userId) {
+    const res = await api.put(`/admin/users/${userId}/unban`);
+    return res.data;
+  },
+
+  // ===== Duyệt đăng ký =====
+
+  async getPendingRegistrations() {
+    const res = await api.get('/admin/registrations/pending');
+    return res.data;
+  },
+
+  async approveRegistration(userId) {
+    const res = await api.put(`/admin/registrations/${userId}/approve`);
+    return res.data;
+  },
+
+  async rejectRegistration(userId, reason) {
+    const res = await api.put(`/admin/registrations/${userId}/reject`, { reason });
+    return res.data;
+  },
+
   // ===== Học sinh =====
 
   /** Lấy danh sách tất cả học sinh */
