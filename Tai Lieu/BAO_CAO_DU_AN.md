@@ -705,8 +705,8 @@ GlobalExceptionHandler bắt → trả về JSON:
 
 | File | Mô tả |
 |------|--------|
-| `database.sql` | Tạo toàn bộ cấu trúc DB (10 bảng + FK + comment + dữ liệu roles mặc định) |
-| `seed_data.sql` | Dữ liệu mẫu (22 GV, 66 HS, 11 môn, 3 lớp) |
+| `01_schema.sql` | Tạo toàn bộ CSDL `sms`: 29 bảng, khóa ngoại, chỉ mục, chú thích (khớp các entity) |
+| `02_data.sql` | Dữ liệu mẫu: 1 admin, 9 GV, 30 HS, 3 lớp, 9 môn, TKB, điểm 3 học kỳ, hạnh kiểm, phòng học, thông báo, nhắc việc, đơn nghỉ, hồ sơ HS |
 
 ---
 
@@ -910,13 +910,13 @@ Khi Access Token hết hạn:
 - **Gradle**: 9.0 (đi kèm gradlew)
 
 ### 10.2. Cấu hình cơ sở dữ liệu
-1. Tạo database và bảng bằng file `database.sql`:
+1. Tạo database và bảng bằng file `01_schema.sql` (xóa và tạo lại CSDL `sms`):
    ```sql
-   SOURCE database.sql;
+   SOURCE 01_schema.sql;
    ```
 2. (Tùy chọn) Nạp dữ liệu mẫu:
    ```sql
-   SOURCE seed_data.sql;
+   SOURCE 02_data.sql;
    ```
 3. Cập nhật `src/main/resources/application.properties`:
    ```properties
@@ -974,7 +974,7 @@ jwt.refresh-token-expiration-ms=7
 | **DTO Response** | 9 |
 | **Trang Frontend** | 19 |
 | **Service Frontend** | 5 |
-| **File SQL** | 2 (database.sql, seed_data.sql) |
+| **File SQL** | 2 (01_schema.sql, 02_data.sql) |
 
 ### 12.2. Điểm nổi bật
 - ✅ Phân quyền đầy đủ 3 vai trò với Spring Security
