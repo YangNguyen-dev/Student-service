@@ -50,9 +50,6 @@ const ReminderManagement = lazy(() => import('./pages/shared/ReminderManagement'
 const NotificationsPage = lazy(() => import('./pages/shared/NotificationsPage'));
 const NotificationDetailPage = lazy(() => import('./pages/shared/NotificationsPage').then((m) => ({ default: m.NotificationDetailPage })));
 
-// === Trang khác ===
-const StudentConduct = lazy(() => import('./pages/student/StudentConduct'));
-
 /** Hiệu ứng loading khi lazy load trang */
 const LoadingFallback = (
   <Box sx={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -117,7 +114,7 @@ export default function App() {
           <Route path="/student/profile" element={<StudentProfile />} />
           <Route path="/student/grades" element={<StudentGrades />} />
           <Route path="/student/schedule" element={<StudentSchedule />} />
-          <Route path="/student/conduct" element={<StudentConduct />} />
+          <Route path="/student/conduct" element={<Navigate to="/student/grades" replace />} />
           <Route path="/student/leave" element={<LeavePage />} />
 
           {/* Giáo viên */}

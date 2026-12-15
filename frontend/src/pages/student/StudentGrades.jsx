@@ -30,19 +30,23 @@ export default function StudentGrades() {
   const [error, setError] = useState('');
   const [semesters, setSemesters] = useState([]);
   const [selectedSemester, setSelectedSemester] = useState('');
+  const [conduct, setConduct] = useState(null);
 
   useEffect(() => {
     (async () => {
       try {
-        const [g, sems] = await Promise.all([
+        const [g, sems, conductRows] = await Promise.all([
           studentService.getGrades(),
           studentService.getSemesters(),
+          studentService.getMyConduct(),
         ]);
         setGrades(g);
         setSemesters(sems);
         // Pre-select current semester
         const current = sems.find(s => s.isCurrent);
-        if (current) setSelectedSemester(current.id);
+        const semesterId = current?.id || '';
+        setSelectedSemester(semesterId);
+        setConduct(conductRows.find((c) => !semesterId || String(c.semesterId) === String(semesterId)) || null);
       }
       catch { setError('Không thể tải bảng điểm'); }
       finally { setLoading(false); }
@@ -52,7 +56,12 @@ export default function StudentGrades() {
   const handleSemesterChange = async (semId) => {
     setSelectedSemester(semId);
     try {
-      setGrades(await studentService.getGrades(semId || undefined));
+      const [nextGrades, conductRows] = await Promise.all([
+        studentService.getGrades(semId || undefined),
+        studentService.getMyConduct(semId || undefined),
+      ]);
+      setGrades(nextGrades);
+      setConduct(conductRows[0] || null);
     } catch { setError('Không thể tải bảng điểm'); }
   };
 
@@ -73,7 +82,7 @@ export default function StudentGrades() {
     </Box>
   );
 
-  const currentSem = semesters.find(s => s.id === selectedSemester);
+  const currentSem = semesters.find(s => String(s.id) === String(selectedSemester));
   const semLabel = currentSem ? `${currentSem.name} — Năm học ${currentSem.academicYearName}` : 'Tất cả học kỳ';
   const totalClass = classifyGrade(totalAvg);
 
@@ -168,45 +177,65 @@ export default function StudentGrades() {
         </TableContainer>
 
         {/* Dòng tổng kết học kỳ */}
-        {grades.length > 0 && (
+        {(grades.length > 0 || conduct) && (
           <Box sx={{
             px: 2.5, py: 2, borderTop: `2px solid ${t.rule}`,
             display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 3, flexWrap: 'wrap',
           }}>
-            <Box>
-              <Typography variant="overline" component="div" sx={{ color: t.muted }}>
-                Tổng kết học kỳ
-              </Typography>
-              <Typography variant="body2" className="tabular" sx={{ color: t.muted }}>
-                Môn đạt Giỏi: <Box component="strong" sx={{ color: t.ink }}>{excellentCount}/{grades.length}</Box>
-                {' · '}Khá: <Box component="strong" sx={{ color: t.ink }}>{goodCount}/{grades.length}</Box>
-                {highestGrade?.averageScore != null && (
-                  <>
-                    {' · '}Cao nhất: <Box component="strong" sx={{ color: t.ink }}>
-                      {highestGrade.subjectName} ({highestGrade.averageScore.toFixed(1)})
-                    </Box>
-                  </>
-                )}
-              </Typography>
-            </Box>
-            <Box sx={{ display: 'flex', alignItems: 'stretch', gap: 3 }}>
-              <Box sx={{ textAlign: 'right' }}>
-                <Typography variant="caption" sx={{ color: t.muted, display: 'block' }}>Điểm trung bình học kỳ</Typography>
-                <Typography className="tabular" sx={{
-                  fontFamily: FONT_SANS, fontWeight: 700, fontSize: '2rem', lineHeight: 1.15,
-                  color: gradeColor(totalAvg, t),
-                }}>
-                  {totalAvg.toFixed(2)}
+            {grades.length > 0 && (
+              <Box>
+                <Typography variant="overline" component="div" sx={{ color: t.muted }}>
+                  Tổng kết học kỳ
+                </Typography>
+                <Typography variant="body2" className="tabular" sx={{ color: t.muted }}>
+                  Môn đạt Giỏi: <Box component="strong" sx={{ color: t.ink }}>{excellentCount}/{grades.length}</Box>
+                  {' · '}Khá: <Box component="strong" sx={{ color: t.ink }}>{goodCount}/{grades.length}</Box>
+                  {highestGrade?.averageScore != null && (
+                    <>
+                      {' · '}Cao nhất: <Box component="strong" sx={{ color: t.ink }}>
+                        {highestGrade.subjectName} ({highestGrade.averageScore.toFixed(1)})
+                      </Box>
+                    </>
+                  )}
                 </Typography>
               </Box>
+            )}
+            <Box sx={{ display: 'flex', alignItems: 'stretch', gap: 3, flexWrap: 'wrap' }}>
+              {grades.length > 0 && (
+                <>
+                  <Box sx={{ textAlign: 'right' }}>
+                    <Typography variant="caption" sx={{ color: t.muted, display: 'block' }}>Điểm trung bình học kỳ</Typography>
+                    <Typography className="tabular" sx={{
+                      fontFamily: FONT_SANS, fontWeight: 700, fontSize: '2rem', lineHeight: 1.15,
+                      color: gradeColor(totalAvg, t),
+                    }}>
+                      {totalAvg.toFixed(2)}
+                    </Typography>
+                  </Box>
+                  <Box sx={{ borderLeft: `1px solid ${t.border}`, pl: 3, textAlign: 'right' }}>
+                    <Typography variant="caption" sx={{ color: t.muted, display: 'block' }}>Xếp loại học lực</Typography>
+                    <Typography sx={{
+                      fontFamily: FONT_SANS, fontWeight: 700, fontSize: '1.6rem', lineHeight: 1.3,
+                      color: t[CLASSIFICATION_TONE[totalClass]] || t.ink,
+                    }}>
+                      {totalClass}
+                    </Typography>
+                  </Box>
+                </>
+              )}
               <Box sx={{ borderLeft: `1px solid ${t.border}`, pl: 3, textAlign: 'right' }}>
-                <Typography variant="caption" sx={{ color: t.muted, display: 'block' }}>Xếp loại học lực</Typography>
+                <Typography variant="caption" sx={{ color: t.muted, display: 'block' }}>Hạnh kiểm</Typography>
                 <Typography sx={{
-                  fontFamily: FONT_SANS, fontWeight: 700, fontSize: '1.6rem', lineHeight: 1.3,
-                  color: t[CLASSIFICATION_TONE[totalClass]] || t.ink,
+                  fontFamily: FONT_SANS, fontWeight: 700, fontSize: '1.2rem', lineHeight: 1.7,
+                  color: conduct ? t.primary : t.faint,
                 }}>
-                  {totalClass}
+                  {conduct ? ({ TOT: 'Tốt', KHA: 'Khá', TB: 'Trung bình', YEU: 'Yếu' }[conduct.rating] || conduct.rating) : 'Chưa xếp loại'}
                 </Typography>
+                {conduct?.note && (
+                  <Typography variant="caption" sx={{ color: t.muted, display: 'block', maxWidth: 280 }}>
+                    {conduct.note}
+                  </Typography>
+                )}
               </Box>
             </Box>
           </Box>

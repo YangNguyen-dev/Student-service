@@ -173,7 +173,7 @@ export default function TeacherHomeroom() {
 
           <Section
             title={`Danh sách học sinh (${students.length})`}
-            subtitle="Bấm vào học sinh để xem bảng điểm chi tiết"
+            subtitle="Bấm vào tên học sinh để xem hồ sơ; dùng mũi tên để mở rộng bảng điểm"
             noPadding
           >
             <TableContainer>
@@ -221,7 +221,8 @@ export default function TeacherHomeroom() {
                               <Typography
                                 component="span"
                                 sx={{ color: t.primary, fontWeight: 500, fontSize: '0.875rem', cursor: 'pointer', '&:hover': { textDecoration: 'underline' } }}
-                                onClick={(e) => { e.stopPropagation(); navigate(`/teacher/students/${s.studentId}`); }}>
+                                title="Mở hồ sơ học sinh"
+                                onClick={(e) => { e.stopPropagation(); navigate(`/teacher/students/${s.studentId}/profile`); }}>
                                 {s.fullName || s.username}
                               </Typography>
                             </TableCell>

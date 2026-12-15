@@ -4,7 +4,7 @@ import { useThemeMode } from '../context/useThemeMode';
 import { useNavigate, useLocation, Outlet } from 'react-router-dom';
 import {
   Box, AppBar, Toolbar, Typography, IconButton, Avatar, Tooltip, Autocomplete, TextField,
-  useMediaQuery, useTheme, Drawer, List, ListItem, ListItemButton,
+  useMediaQuery, useTheme, Drawer, List, ListItem, ListItemButton, Badge,
   ListItemText, Divider, Collapse,
 } from '@mui/material';
 import {
@@ -16,6 +16,7 @@ import {
 } from '@mui/icons-material';
 import { ROLES, ROLE_LABELS } from '../constants';
 import NotificationBell from './NotificationBell';
+import { notificationService, NOTIFICATIONS_CHANGED_EVENT } from '../services/notificationService';
 import { useTokens } from '../theme/tokens';
 import { Monogram } from './ui';
 
@@ -26,6 +27,7 @@ const SIDEBAR_COLLAPSED_WIDTH = 72;
 const NAV_ITEMS = {
   [ROLES.ADMIN]: [
     { label: 'Tổng quan', path: '/dashboard' },
+    { label: 'Hộp thư', path: '/notifications' },
     {
       label: 'Nhân sự',
       children: [
@@ -64,6 +66,7 @@ const NAV_ITEMS = {
   ],
   [ROLES.TEACHER]: [
     { label: 'Tổng quan', path: '/dashboard' },
+    { label: 'Hộp thư', path: '/notifications' },
     {
       label: 'Lớp học',
       children: [
@@ -94,8 +97,7 @@ const NAV_ITEMS = {
     { label: 'Trang chủ', path: '/dashboard' },
     { label: 'Điểm số', path: '/student/grades' },
     { label: 'Thời khóa biểu', path: '/student/schedule' },
-    { label: 'Thông báo', path: '/notifications' },
-    { label: 'Hoạt động', path: '/student/conduct' },
+    { label: 'Hộp thư', path: '/notifications' },
     { label: 'Cá nhân', path: '/student/profile' },
     { label: 'Đơn nghỉ', path: '/student/leave' },
   ],
@@ -113,6 +115,7 @@ export default function MainLayout() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(
     () => localStorage.getItem('sidebar-collapsed') === 'true',
   );
+  const [unreadNotifications, setUnreadNotifications] = useState(0);
   const scrollRef = useRef(null);
 
   const [searchValue, setSearchValue] = useState(null);
@@ -122,6 +125,22 @@ export default function MainLayout() {
   useEffect(() => {
     localStorage.setItem('sidebar-collapsed', String(sidebarCollapsed));
   }, [sidebarCollapsed]);
+  useEffect(() => {
+    const refreshUnread = async () => {
+      try {
+        setUnreadNotifications(await notificationService.unreadCount());
+      } catch { /* The bell keeps its own refresh and retry cycle. */ }
+    };
+    refreshUnread();
+    const timer = setInterval(refreshUnread, 30000);
+    window.addEventListener(NOTIFICATIONS_CHANGED_EVENT, refreshUnread);
+    window.addEventListener('focus', refreshUnread);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener(NOTIFICATIONS_CHANGED_EVENT, refreshUnread);
+      window.removeEventListener('focus', refreshUnread);
+    };
+  }, []);
 
   const navItems = NAV_ITEMS[user?.role] || NAV_ITEMS[ROLES.STUDENT];
   const sidebarWidth = sidebarCollapsed ? SIDEBAR_COLLAPSED_WIDTH : SIDEBAR_WIDTH;
@@ -198,6 +217,7 @@ export default function MainLayout() {
               const active = isGroupActive(item);
               const expanded = currentExpanded === undefined ? active : currentExpanded === item.label;
               const icon = item.path === '/dashboard' ? <HomeRounded />
+                : item.path === '/notifications' ? <CampaignRounded />
                 : item.label === 'Bảng điểm' || item.label === 'Điểm số' ? <GradeRounded />
                   : item.label === 'Thời khóa biểu' || item.label === 'Lịch & phòng' || item.label === 'Thời gian' ? <CalendarMonthRounded />
                     : item.label === 'Thông báo' ? <CampaignRounded />
@@ -237,9 +257,23 @@ export default function MainLayout() {
                         <Box sx={{
                           display: 'flex', mr: sidebarCollapsed ? 0 : 1.25,
                           '& .MuiSvgIcon-root': { fontSize: 21 },
-                        }}>{icon}</Box>
+                        }}>{sidebarCollapsed && item.path === '/notifications'
+                          ? <Badge badgeContent={unreadNotifications} color="error" max={99}>{icon}</Badge>
+                          : icon}</Box>
                         {!sidebarCollapsed && (
-                          <ListItemText primary={item.label} primaryTypographyProps={{ fontSize: '0.84rem', fontWeight: active ? 700 : 500 }} />
+                          <ListItemText
+                            primary={item.path === '/notifications' && unreadNotifications > 0 ? (
+                              <Box component="span" sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1 }}>
+                                <Box component="span">{item.label}</Box>
+                                <Box component="span" sx={{
+                                  minWidth: 18, height: 18, px: 0.5, borderRadius: 9,
+                                  display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                                  color: '#fff', backgroundColor: '#d32f2f', fontSize: '0.68rem', fontWeight: 700,
+                                }}>{Math.min(unreadNotifications, 99)}</Box>
+                              </Box>
+                            ) : item.label}
+                            primaryTypographyProps={{ fontSize: '0.84rem', fontWeight: active ? 700 : 500 }}
+                          />
                         )}
                         {item.children && !sidebarCollapsed && (expanded
                           ? <ExpandLessRounded sx={{ fontSize: 18 }} />
@@ -426,7 +460,19 @@ export default function MainLayout() {
                 <Box key={item.label}>
                   <ListItem disablePadding>
                     <ListItemButton onClick={() => toggleNavGroup(item.label, isExpanded)} sx={rowSx(isActive)}>
-                      <ListItemText primary={item.label} primaryTypographyProps={textProps(isActive)} />
+                      <ListItemText
+                        primary={item.path === '/notifications' && unreadNotifications > 0 ? (
+                          <Box component="span" sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1 }}>
+                            <Box component="span">{item.label}</Box>
+                            <Box component="span" sx={{
+                              minWidth: 18, height: 18, px: 0.5, borderRadius: 9,
+                              display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                              color: '#fff', backgroundColor: '#d32f2f', fontSize: '0.68rem', fontWeight: 700,
+                            }}>{Math.min(unreadNotifications, 99)}</Box>
+                          </Box>
+                        ) : item.label}
+                        primaryTypographyProps={textProps(isActive)}
+                      />
                       {isExpanded ? <ExpandLessRounded sx={{ color: t.faint, fontSize: 20 }} /> : <ExpandMoreRounded sx={{ color: t.faint, fontSize: 20 }} />}
                     </ListItemButton>
                   </ListItem>

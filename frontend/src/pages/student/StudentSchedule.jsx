@@ -12,26 +12,16 @@ import { useTokens } from '../../theme/tokens';
 import { PageHeader } from '../../components/ui';
 
 const DAYS = [
-  { value: 'MONDAY', label: 'Thứ 2', short: 'T2' },
-  { value: 'TUESDAY', label: 'Thứ 3', short: 'T3' },
-  { value: 'WEDNESDAY', label: 'Thứ 4', short: 'T4' },
-  { value: 'THURSDAY', label: 'Thứ 5', short: 'T5' },
-  { value: 'FRIDAY', label: 'Thứ 6', short: 'T6' },
-  { value: 'SATURDAY', label: 'Thứ 7', short: 'T7' },
+  { value: 'MONDAY', label: 'Thứ 2' },
+  { value: 'TUESDAY', label: 'Thứ 3' },
+  { value: 'WEDNESDAY', label: 'Thứ 4' },
+  { value: 'THURSDAY', label: 'Thứ 5' },
+  { value: 'FRIDAY', label: 'Thứ 6' },
 ];
-const PERIODS = [1, 2, 3, 4, 5];
-
-const PERIOD_TIMES = {
-  1: '7:00 - 7:45',
-  2: '7:55 - 8:40',
-  3: '9:00 - 9:45',
-  4: '9:55 - 10:40',
-  5: '10:50 - 11:35',
-};
 
 const getCurrentDayValue = () => {
   const d = new Date().getDay(); // 0=Sun
-  const map = { 1: 'MONDAY', 2: 'TUESDAY', 3: 'WEDNESDAY', 4: 'THURSDAY', 5: 'FRIDAY', 6: 'SATURDAY' };
+  const map = { 1: 'MONDAY', 2: 'TUESDAY', 3: 'WEDNESDAY', 4: 'THURSDAY', 5: 'FRIDAY' };
   return map[d] || null;
 };
 
@@ -68,12 +58,32 @@ export default function StudentSchedule() {
     } catch { setError('Không thể tải lịch học'); }
   };
 
-  // Build grid
-  const grid = {};
-  PERIODS.forEach(p => { grid[p] = {}; DAYS.forEach(d => { grid[p][d.value] = null; }); });
-  schedule.forEach(s => {
-    if (s.period && grid[s.period]) grid[s.period][s.dayOfWeek] = s;
-  });
+  const getLessons = (day, firstPeriod, lastPeriod) => {
+    const entries = schedule
+      .filter((item) => item.dayOfWeek === day && item.period >= firstPeriod && item.period <= lastPeriod)
+      .sort((a, b) => a.period - b.period);
+    const lessons = [];
+    entries.forEach((item) => {
+      const lessonName = item.subject || (item.scheduleType === 'CEREMONY' ? 'Chào cờ' : 'Sinh hoạt lớp');
+      const previous = lessons[lessons.length - 1];
+      if (previous
+        && previous.name === lessonName
+        && previous.endPeriod + 1 === item.period
+        && previous.teacherName === item.teacherName
+        && previous.roomName === item.roomName) {
+        previous.endPeriod = item.period;
+      } else {
+        lessons.push({
+          name: lessonName,
+          startPeriod: item.period,
+          endPeriod: item.period,
+          teacherName: item.teacherName,
+          roomName: item.roomName,
+        });
+      }
+    });
+    return lessons;
+  };
 
   // Today stats
   const todaySchedule = schedule.filter(s => s.dayOfWeek === todayValue);
@@ -87,7 +97,15 @@ export default function StudentSchedule() {
   );
   if (error) return <Alert severity="error">{error}</Alert>;
 
-  const currentSem = semesters.find(s => s.id === selectedSemester);
+  const currentSem = semesters.find(s => String(s.id) === String(selectedSemester));
+  const monday = new Date();
+  monday.setHours(0, 0, 0, 0);
+  monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
+  const dateLabels = DAYS.map((_, index) => {
+    const date = new Date(monday);
+    date.setDate(monday.getDate() + index);
+    return date.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' });
+  });
   const subtitleParts = [
     classroom?.classroomName && `Lớp ${classroom.classroomName}`,
     classroom?.homeroomTeacher && `GVCN: ${classroom.homeroomTeacher}`,
@@ -148,91 +166,77 @@ export default function StudentSchedule() {
           display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 2, flexWrap: 'wrap',
         }}>
           <Typography variant="h6" component="h2" sx={{ color: t.ink, fontSize: '1.05rem' }}>
-            Lịch học trong tuần
+            Thời khóa biểu tuần
           </Typography>
           <Chip
             size="small"
-            label={todayValue ? `Hôm nay · ${DAYS.find((day) => day.value === todayValue)?.label}` : 'Hôm nay · Chủ nhật'}
+            label={todayValue ? `Hôm nay · ${DAYS.find((day) => day.value === todayValue)?.label}` : 'Hôm nay · Cuối tuần'}
             sx={{ bgcolor: t.primarySoft, color: t.primary, fontWeight: 600 }}
           />
         </Box>
 
         <TableContainer>
           <Table size="small" sx={{
-            tableLayout: 'fixed', minWidth: 920,
+            tableLayout: 'fixed', minWidth: 640,
             '& th, & td': { borderRight: `1px solid ${t.border}`, borderBottomColor: t.border },
             '& th:last-of-type, & td:last-of-type': { borderRight: 0 },
           }}>
             <TableHead>
               <TableRow sx={{ backgroundColor: t.subtle }}>
-                <TableCell sx={{ width: 116, color: t.muted, fontWeight: 700 }}>Tiết học</TableCell>
-                {DAYS.map(d => {
-                  const isToday = d.value === todayValue;
-                  return (
-                    <TableCell key={d.value} align="center" sx={{
-                      color: isToday ? t.primary : t.ink,
-                      backgroundColor: isToday ? t.primarySoft : 'transparent',
-                      borderBottom: isToday ? `2px solid ${t.primary}` : undefined,
-                    }}>
-                      <Typography variant="body2" sx={{ fontWeight: 700 }}>{d.label}</Typography>
-                      {isToday && <Typography variant="caption" sx={{ color: t.primary, fontWeight: 600 }}>Hôm nay</Typography>}
-                    </TableCell>
-                  );
-                })}
+                <TableCell sx={{ width: '27%', color: t.muted, fontWeight: 700 }}>Thứ</TableCell>
+                <TableCell align="left" sx={{ color: t.muted, fontWeight: 700 }}>Buổi sáng</TableCell>
+                <TableCell align="left" sx={{ color: t.muted, fontWeight: 700 }}>Buổi chiều</TableCell>
               </TableRow>
             </TableHead>
             <TableBody>
-              {PERIODS.map(p => (
-                <TableRow key={p}>
-                  <TableCell sx={{ backgroundColor: t.subtle, px: 1.5 }}>
-                    <Typography sx={{ fontWeight: 700, color: t.ink, fontSize: '0.84rem' }}>Tiết {p}</Typography>
-                    <Typography variant="caption" className="tabular" sx={{ color: t.faint, fontSize: '0.68rem', display: 'block' }}>
-                      {PERIOD_TIMES[p]}
-                    </Typography>
-                  </TableCell>
-                  {DAYS.map(d => {
-                    const s = grid[p]?.[d.value];
-                    const isToday = d.value === todayValue;
-                    const isCeremony = s?.scheduleType === 'CEREMONY';
-                    const isHomeroom = s?.scheduleType === 'HOMEROOM';
-                    const title = s ? (s.subject || (isCeremony ? 'Chào cờ' : 'Sinh hoạt lớp')) : '';
-                    return (
-                      <TableCell key={d.value} align="center" sx={{
-                        height: 82, px: 0.75, py: 0.75, verticalAlign: 'middle',
+              {DAYS.map((day, index) => {
+                const isToday = day.value === todayValue;
+                return (
+                  <TableRow key={day.value} sx={{ '&:last-child td': { borderBottom: 0 } }}>
+                    <TableCell sx={{
+                      color: isToday ? t.primary : t.ink,
+                      fontWeight: 700,
+                      backgroundColor: isToday ? t.primarySoft : 'transparent',
+                    }}>
+                      {day.label} ({dateLabels[index]})
+                    </TableCell>
+                    {[getLessons(day.value, 1, 5), getLessons(day.value, 6, 10)].map((lessons, sessionIndex) => (
+                      <TableCell key={sessionIndex} sx={{
+                        minHeight: 68, py: 1.25, verticalAlign: 'top',
                         backgroundColor: isToday ? (t.mode === 'dark' ? '#1d304b' : '#f5f8ff') : t.paper,
                       }}>
-                        {s ? (
-                          <Tooltip title={`${s.subject || (isCeremony ? 'Chào cờ' : 'Sinh hoạt')}${isCeremony ? ' • Toàn trường' : ` • GV: ${s.teacherName || '—'}`}${s.roomName ? ` • Phòng ${s.roomName}` : ''}`} arrow>
-                            <Box sx={{
-                              cursor: 'default', minWidth: 0, p: 1, textAlign: 'left', borderRadius: 1.5,
-                              borderLeft: `3px solid ${isCeremony ? t.warning : isHomeroom ? t.accent : t.primary}`,
-                              backgroundColor: isCeremony ? t.warningSoft : isHomeroom ? t.accentSoft : t.primarySoft,
-                              transition: 'transform .16s ease, box-shadow .16s ease',
-                              '&:hover': { transform: 'translateY(-1px)', boxShadow: `0 4px 12px ${t.primary}18` },
-                            }}>
-                              <Typography variant="body2" sx={{
-                                fontWeight: 700, color: s.subject ? t.ink : t.primary, fontSize: '0.78rem',
-                                whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
-                              }}>
-                                {title}
-                              </Typography>
-                              <Typography variant="caption" sx={{
-                                color: t.muted, display: 'block', fontSize: '0.67rem',
-                                whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
-                              }}>
-                                {isCeremony ? 'Toàn trường' : (s.teacherName || (isHomeroom ? 'Sinh hoạt lớp' : ''))}
-                                {s.roomName ? ` · P.${s.roomName}` : ''}
-                              </Typography>
-                            </Box>
-                          </Tooltip>
-                        ) : (
-                          <Typography variant="caption" sx={{ color: t.faint, opacity: 0.55 }}>—</Typography>
+                        {lessons.length ? lessons.map((lesson) => {
+                          const periodLabel = lesson.startPeriod === lesson.endPeriod
+                            ? `${lesson.startPeriod}`
+                            : `${lesson.startPeriod}-${lesson.endPeriod}`;
+                          const details = [
+                            lesson.teacherName && `GV: ${lesson.teacherName}`,
+                            lesson.roomName && `Phòng ${lesson.roomName}`,
+                          ].filter(Boolean).join(' · ');
+                          return (
+                            <Tooltip key={`${lesson.startPeriod}-${lesson.name}`} title={details || lesson.name} arrow>
+                              <Box sx={{ mb: 0.5, '&:last-child': { mb: 0 } }}>
+                                <Typography variant="body2" sx={{
+                                  color: t.ink, fontWeight: 500, lineHeight: 1.55,
+                                }}>
+                                  {lesson.name} (Tiết {periodLabel})
+                                </Typography>
+                                {details && (
+                                  <Typography variant="caption" sx={{ color: t.muted, display: 'block' }}>
+                                    {details}
+                                  </Typography>
+                                )}
+                              </Box>
+                            </Tooltip>
+                          );
+                        }) : (
+                          <Typography variant="body2" sx={{ color: t.faint, opacity: 0.7 }}>—</Typography>
                         )}
                       </TableCell>
-                    );
-                  })}
-                </TableRow>
-              ))}
+                    ))}
+                  </TableRow>
+                );
+              })}
             </TableBody>
           </Table>
         </TableContainer>

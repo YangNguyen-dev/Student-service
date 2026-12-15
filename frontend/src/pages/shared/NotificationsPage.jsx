@@ -7,11 +7,10 @@ import { ArchiveRounded, ArrowBackRounded, DoneAllRounded, UnarchiveRounded } fr
 import { EmptyState, PageHeader, Section, Tag } from '../../components/ui';
 import { StatusTag } from '../../components/feature';
 import { ANN_TYPES, PRIORITY, fmtDateTime, useToast } from '../../components/featureUtils';
-import { notificationService } from '../../services/notificationService';
+import { notificationService, NOTIFICATIONS_CHANGED_EVENT } from '../../services/notificationService';
 import { openFile, errMsg } from '../../services/featureServices';
 import { useTokens } from '../../theme/tokens';
 
-const changed = () => window.dispatchEvent(new Event('notifications:changed'));
 const STATUS_TABS = [
   { key: '', label: 'Hộp thư' }, { key: 'UNREAD', label: 'Chưa đọc' }, { key: 'ARCHIVED', label: 'Đã lưu trữ' },
 ];
@@ -32,16 +31,16 @@ export default function NotificationsPage() {
 
   const open = async (n) => {
     if (n.announcementId) { navigate(`/notifications/${n.notificationId}`); return; }
-    if (!n.isRead) { try { await notificationService.markRead(n.notificationId); changed(); } catch { /* bỏ qua */ } }
+    if (!n.isRead) { try { await notificationService.markRead(n.notificationId); } catch { /* bỏ qua */ } }
     if (n.link) navigate(n.link); else load();
   };
   const archive = async (n, on) => {
     try {
       if (on) await notificationService.archive(n.notificationId); else await notificationService.unarchive(n.notificationId);
-      toast.ok(on ? 'Đã lưu trữ' : 'Đã đưa về hộp thư'); changed(); load();
+      toast.ok(on ? 'Đã lưu trữ' : 'Đã đưa về hộp thư'); load();
     } catch (e) { toast.error(errMsg(e)); }
   };
-  const readAll = async () => { try { await notificationService.markAllRead(); changed(); load(); } catch (e) { toast.error(errMsg(e)); } };
+  const readAll = async () => { try { await notificationService.markAllRead(); load(); } catch (e) { toast.error(errMsg(e)); } };
 
   return (
     <Box sx={{ maxWidth: 920 }}>
@@ -94,7 +93,7 @@ export function NotificationDetailPage() {
   const [n, setN] = useState(null);
   const [error, setError] = useState('');
   useEffect(() => {
-    notificationService.detail(id).then((d) => { setN(d); changed(); })
+    notificationService.detail(id).then((d) => { setN(d); window.dispatchEvent(new Event(NOTIFICATIONS_CHANGED_EVENT)); })
       .catch((e) => setError(errMsg(e, 'Thông báo không tồn tại hoặc đã bị thu hồi')));
   }, [id]);
 

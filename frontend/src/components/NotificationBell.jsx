@@ -4,7 +4,7 @@ import {
   Tooltip, CircularProgress,
 } from '@mui/material';
 import { NotificationsRounded, DoneAllRounded } from '@mui/icons-material';
-import { notificationService } from '../services/notificationService';
+import { notificationService, NOTIFICATIONS_CHANGED_EVENT } from '../services/notificationService';
 import { useNavigate } from 'react-router-dom';
 import { useTokens } from '../theme/tokens';
 
@@ -28,13 +28,17 @@ export default function NotificationBell({ color }) {
     } catch { /* ignore */ }
   }, []);
 
-  const openMenu = async (e) => {
-    setAnchor(e.currentTarget);
-    setLoading(true);
+  const refreshItems = useCallback(async () => {
     try {
       const data = await notificationService.list();
       setItems(Array.isArray(data) ? data : []);
     } catch { setItems([]); }
+  }, []);
+
+  const openMenu = async (e) => {
+    setAnchor(e.currentTarget);
+    setLoading(true);
+    try { await refreshItems(); }
     finally { setLoading(false); }
   };
 
@@ -65,10 +69,17 @@ export default function NotificationBell({ color }) {
   useEffect(() => {
     refreshCount();
     pollTimer.current = setInterval(refreshCount, POLL_INTERVAL_MS);
-    // Trang hộp thư báo thay đổi (đọc / lưu trữ) → cập nhật số chưa đọc ngay
-    window.addEventListener('notifications:changed', refreshCount);
-    return () => { clearInterval(pollTimer.current); window.removeEventListener('notifications:changed', refreshCount); };
+    return () => clearInterval(pollTimer.current);
   }, [refreshCount]);
+
+  useEffect(() => {
+    const handleChanges = () => {
+      refreshCount();
+      if (anchor) refreshItems();
+    };
+    window.addEventListener(NOTIFICATIONS_CHANGED_EVENT, handleChanges);
+    return () => window.removeEventListener(NOTIFICATIONS_CHANGED_EVENT, handleChanges);
+  }, [anchor, refreshCount, refreshItems]);
 
   const formatTime = (iso) => {
     if (!iso) return '';
