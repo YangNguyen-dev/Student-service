@@ -3,6 +3,14 @@
  * Tập trung các giá trị cố định để tránh hardcode string rải rác.
  */
 
+// === Thông tin trường (hiển thị trên thanh bên, banner trang chủ) — sửa tại đây ===
+export const SCHOOL_INFO = {
+  name: 'THPT Nguyễn Văn A',
+  motto: 'Tri thức - Ước mơ - Tương lai',
+  slogan: ['Cùng nhau', 'vươn tới tương lai!'],
+  quote: ['“Tri thức hôm nay,', 'thành công ngày mai”'],
+};
+
 // === Vai trò người dùng ===
 export const ROLES = {
   ADMIN: 'ADMIN',

@@ -4,7 +4,7 @@ import { teacherService } from '../../services/teacherService';
 import {
   Box, Typography, Card, Table, TableBody, TableCell, TableContainer,
   TableHead, TableRow, CircularProgress, Alert, Grid, Collapse,
-  IconButton, TextField, MenuItem,
+  IconButton, TextField, MenuItem, Tabs, Tab,
 } from '@mui/material';
 import { KeyboardArrowDownRounded } from '@mui/icons-material';
 import { useTokens, gradeColor } from '../../theme/tokens';
@@ -48,6 +48,7 @@ export default function TeacherHomeroom() {
   const [expandedId, setExpandedId] = useState(null);
   const [semesters, setSemesters] = useState([]);
   const [selectedSemester, setSelectedSemester] = useState('');
+  const [viewMode, setViewMode] = useState('basic');
 
   const loadGrades = async (semId) => {
     try {
@@ -171,9 +172,25 @@ export default function TeacherHomeroom() {
             </Grid>
           </Grid>
 
+          <Box sx={{ mb: 1.5 }}>
+            <Tabs
+              value={viewMode}
+              onChange={(_, value) => setViewMode(value)}
+              sx={{
+                minHeight: 44,
+                '& .MuiTab-root': { minHeight: 44, textTransform: 'none', fontWeight: 600, px: 2.5 },
+              }}
+            >
+              <Tab value="basic" label="Thông tin cơ bản" />
+              <Tab value="detail" label="Thông tin chi tiết" />
+            </Tabs>
+          </Box>
+
           <Section
             title={`Danh sách học sinh (${students.length})`}
-            subtitle="Bấm vào tên học sinh để xem hồ sơ; dùng mũi tên để mở rộng bảng điểm"
+            subtitle={viewMode === 'basic'
+              ? 'Thông tin nhanh về lớp và học sinh'
+              : 'Bấm vào tên học sinh để xem hồ sơ đầy đủ; mở mũi tên để xem bảng điểm'}
             noPadding
           >
             <TableContainer>

@@ -64,6 +64,8 @@ public class SecurityConfig {
                         .requestMatchers("/conducts/teacher/**").hasRole("TEACHER")
                         .requestMatchers("/conducts/student/**").hasRole("STUDENT")
                         // Phân quyền theo vai trò
+                        // Khung giờ tiết học: mọi người dùng đăng nhập (HS xem giờ tiết trên trang chủ)
+                        .requestMatchers(org.springframework.http.HttpMethod.GET, "/rooms/periods").authenticated()
                         .requestMatchers("/rooms/**").hasAnyRole("TEACHER", "ADMIN")
                         .requestMatchers("/announcements/**", "/reminders/**").hasAnyRole("TEACHER", "ADMIN")
                         .requestMatchers("/leave-requests/**", "/profiles/**").authenticated()

@@ -6,6 +6,9 @@
  */
 import { useTheme } from '@mui/material/styles';
 
+/** Chữ viết tay cho khẩu hiệu, trích dẫn. */
+export const FONT_SCRIPT = '"Dancing Script", "Segoe Script", cursive';
+
 export const FONT_SANS = '"Be Vietnam Pro", "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
 
 export const TOKENS = {

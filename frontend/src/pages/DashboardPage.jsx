@@ -2,21 +2,23 @@ import { useState, useEffect } from 'react';
 import { useAuth } from '../context/useAuth';
 import { useNavigate } from 'react-router-dom';
 import {
-  Box, Typography, Grid, Avatar, Skeleton, Button, Card, CircularProgress,
+  Box, Typography, Grid, Avatar, Skeleton, Card,
   Table, TableHead, TableBody, TableRow, TableCell,
 } from '@mui/material';
 import {
   PeopleRounded, SchoolRounded, PersonRounded, ClassRounded, BookRounded,
-  GradeRounded, ScheduleRounded, HomeRounded, ChevronRightRounded,
-  TrendingUpRounded, CampaignRounded, ArrowForwardRounded, MenuBookRounded,
-  StarRounded, EmojiEventsRounded,
+  ScheduleRounded, HomeRounded, ChevronRightRounded,
+  TrendingUpRounded, CampaignRounded, MenuBookRounded,
+  StarRounded, EmojiEventsRounded, CalendarMonthRounded, DescriptionRounded, BarChartRounded, AssignmentRounded,
 } from '@mui/icons-material';
 import { studentService } from '../services/studentService';
 import { teacherService } from '../services/teacherService';
 import { adminService } from '../services/adminService';
 import { notificationService } from '../services/notificationService';
+import { roomService } from '../services/featureServices';
+import { HeroBanner, QuickActionCard, WidgetCard, SCHOOL_PHOTO } from './dashboard/DashboardWidgets';
 import { useTokens } from '../theme/tokens';
-import { PageHeader, Section, Stat, EmptyState, Tag } from '../components/ui';
+import { Section, Stat, EmptyState, Tag } from '../components/ui';
 
 /* ───── helpers ───── */
 const getGradeLabel = (s) => {
@@ -33,6 +35,11 @@ const PERIOD_TIMES = {
   4: '9:55 – 10:40', 5: '10:50 – 11:35',
 };
 const getCurrentDay = () => DAYS_MAP[new Date().getDay()] || null;
+/** yyyy-MM-dd theo giờ địa phương. */
+const isoToday = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
 
 const WEEKDAY_NAMES = ['Chủ nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
 /** "Thứ Ba, 8/12/2026" */
@@ -86,7 +93,7 @@ function ProfileSection({ title, avatarUrl, name, caption, rows }) {
           width: 52, height: 52, bgcolor: t.primarySoft, color: t.primary,
           fontWeight: 600, fontSize: '1.25rem',
         }}>
-          {(name || '?')[0]}
+          {initialOf(name)}
         </Avatar>
         <Box sx={{ minWidth: 0 }}>
           <Typography variant="h6" sx={{ color: t.ink, fontSize: '1.05rem', lineHeight: 1.3 }}>
@@ -174,278 +181,385 @@ function QuickLinks({ items, navigate }) {
 /* ═══════════════════════════════════════════════════════
    STUDENT DASHBOARD
    ═══════════════════════════════════════════════════════ */
+const WEEK_DAYS = [
+  { key: 'MONDAY', label: 'Thứ 2' }, { key: 'TUESDAY', label: 'Thứ 3' }, { key: 'WEDNESDAY', label: 'Thứ 4' },
+  { key: 'THURSDAY', label: 'Thứ 5' }, { key: 'FRIDAY', label: 'Thứ 6' }, { key: 'SATURDAY', label: 'Thứ 7' },
+];
+const JS_DAY_KEYS = [null, 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'];
+const CONDUCT_LABELS = { TOT: 'Tốt', KHA: 'Khá', TB: 'Trung bình', YEU: 'Yếu' };
+const DOT_COLORS = { URGENT: '#E5484D', IMPORTANT: '#F5A524', NORMAL: '#3B76E1' };
+
+/** Thứ Hai của tuần đang xem (Chủ nhật → tuần kế tiếp). */
+function weekStart(now = new Date()) {
+  const d = new Date(now);
+  d.setHours(0, 0, 0, 0);
+  const dow = d.getDay();
+  d.setDate(d.getDate() + (dow === 0 ? 1 : 1 - dow));
+  return d;
+}
+/** Chữ cái đầu của tên (từ cuối trong họ tên tiếng Việt). */
+const initialOf = (name) => (name || '?').trim().split(/\s+/).pop()?.charAt(0)?.toUpperCase() || '?';
+const ddmm = (d) => `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
+const lessonName = (l) => (l.scheduleType === 'CEREMONY' ? 'Chào cờ' : l.scheduleType === 'HOMEROOM' ? 'Sinh hoạt lớp' : (l.subject || '—'));
+const periodLabel = (m) => (m.from === m.to ? `Tiết ${m.from}` : `Tiết ${m.from}-${m.to}`);
+const average = (list) => {
+  const scores = list.map((g) => g.averageScore).filter((s) => s !== null && s !== undefined);
+  return scores.length ? scores.reduce((a, b) => a + b, 0) / scores.length : null;
+};
+/** "Học kỳ 1" + "2025-2026" → { label: "HK1", year: "25-26" } */
+const semesterShort = (s) => {
+  const n = (s.name || '').match(/\d+/);
+  const y = (s.academicYearName || '').match(/(\d{2})(\d{2})\D+(\d{2})(\d{2})/);
+  return { label: n ? `HK${n[0]}` : s.name, year: y ? `${y[2]}-${y[4]}` : '' };
+};
+
+/** Gộp các tiết liền nhau cùng môn: Toán tiết 1, 2 → "Toán (Tiết 1-2)". */
+function mergeLessons(lessons) {
+  const out = [];
+  [...lessons].sort((a, b) => a.period - b.period).forEach((l) => {
+    const name = lessonName(l);
+    const last = out[out.length - 1];
+    if (last && last.name === name && last.to === l.period - 1) last.to = l.period;
+    else out.push({ name, from: l.period, to: l.period, room: l.roomName });
+  });
+  return out;
+}
+
+/** Vòng tròn điểm trung bình (thang 10). */
+function ScoreRing({ value, size = 118 }) {
+  const t = useTokens();
+  const r = 46;
+  const c = 2 * Math.PI * r;
+  const pct = value === null ? 0 : Math.max(0, Math.min(1, value / 10));
+  return (
+    <Box sx={{ position: 'relative', width: size, height: size, flexShrink: 0 }}>
+      <Box component="svg" viewBox="0 0 110 110" sx={{ width: size, height: size, transform: 'rotate(-90deg)' }}>
+        <defs>
+          <linearGradient id="ring-grad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="#3B76E1" />
+            <stop offset="100%" stopColor="#22A06B" />
+          </linearGradient>
+        </defs>
+        <circle cx="55" cy="55" r={r} fill="none" stroke={t.isDark ? '#2A3A56' : '#DCE7FB'} strokeWidth="9" />
+        <circle cx="55" cy="55" r={r} fill="none" stroke="url(#ring-grad)" strokeWidth="9" strokeLinecap="round"
+          strokeDasharray={`${c * pct} ${c}`} />
+      </Box>
+      <Box sx={{ position: 'absolute', inset: 0, display: 'grid', placeContent: 'center', textAlign: 'center' }}>
+        <Typography sx={{ fontSize: '2rem', fontWeight: 700, color: t.ink, lineHeight: 1 }}>
+          {value === null ? '—' : value.toFixed(1)}
+        </Typography>
+        <Typography sx={{ fontSize: '0.78rem', color: t.muted, mt: 0.5 }}>TBHK</Typography>
+      </Box>
+    </Box>
+  );
+}
+
+/** Đường xu hướng điểm trung bình theo học kỳ. */
+function TrendChart({ points }) {
+  const t = useTokens();
+  const valid = points.filter((p) => p.value !== null);
+  if (valid.length === 0) {
+    return <Typography variant="body2" sx={{ color: t.faint, textAlign: 'center', py: 4 }}>Chưa có điểm các học kỳ</Typography>;
+  }
+  const W = 170; const H = 124; const padX = 16; const top = 10; const bottom = 84;
+  const vals = valid.map((p) => p.value);
+  const min = Math.max(0, Math.floor(Math.min(...vals) * 2) / 2 - 0.5);
+  const max = Math.min(10, Math.ceil(Math.max(...vals) * 2) / 2 + 0.5);
+  const x = (i) => (points.length === 1 ? W / 2 : padX + (i * (W - 2 * padX)) / (points.length - 1));
+  const y = (v) => bottom - ((v - min) / (max - min || 1)) * (bottom - top);
+  const coords = points.map((p, i) => (p.value === null ? null : [x(i), y(p.value)])).filter(Boolean);
+  const line = coords.map(([cx, cy], i) => `${i ? 'L' : 'M'}${cx.toFixed(1)} ${cy.toFixed(1)}`).join(' ');
+  const area = coords.length > 1 ? `${line} L${coords[coords.length - 1][0]} ${bottom} L${coords[0][0]} ${bottom} Z` : null;
+  return (
+    <Box component="svg" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Điểm trung bình theo học kỳ" sx={{ width: '100%', display: 'block' }}>
+      <defs>
+        <linearGradient id="trend-fill" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#3B76E1" stopOpacity=".28" />
+          <stop offset="100%" stopColor="#3B76E1" stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      {[top, (top + bottom) / 2, bottom].map((gy) => (
+        <line key={gy} x1={padX - 8} x2={W - padX + 8} y1={gy} y2={gy} stroke={t.border} strokeWidth="1" />
+      ))}
+      {area && <path d={area} fill="url(#trend-fill)" />}
+      <path d={line} fill="none" stroke="#3B76E1" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
+      {points.map((p, i) => (
+        <g key={`${p.label}-${p.year}`}>
+          {p.value !== null && (
+            <circle cx={x(i)} cy={y(p.value)} r="4.5" fill="#3B76E1" stroke={t.paper} strokeWidth="2">
+              <title>{`${p.label} ${p.year}: ${p.value.toFixed(2)}`}</title>
+            </circle>
+          )}
+          <text x={x(i)} y={H - 20} textAnchor="middle" fontSize="11" fontWeight="600" fill={t.muted}>{p.label}</text>
+          <text x={x(i)} y={H - 6} textAnchor="middle" fontSize="9.5" fill={t.faint}>{p.year}</text>
+        </g>
+      ))}
+    </Box>
+  );
+}
+
 function StudentDashboard({ user, navigate }) {
   const t = useTokens();
   const [profile, setProfile] = useState(null);
   const [grades, setGrades] = useState([]);
   const [schedule, setSchedule] = useState([]);
-  const [notifications, setNotifications] = useState([]);
-  const [notificationsError, setNotificationsError] = useState(false);
+  const [conduct, setConduct] = useState(null);
+  const [trend, setTrend] = useState([]);
+  const [periods, setPeriods] = useState({});
+  const [notifications, setNotifications] = useState(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    let alive = true;
     (async () => {
       try {
         const [p, g, s] = await Promise.all([
-          studentService.getProfile(),
-          studentService.getGrades(),
-          studentService.getSchedule(),
+          studentService.getProfile(), studentService.getGrades(), studentService.getSchedule(),
         ]);
-        setProfile(p); setGrades(g); setSchedule(s);
-      } catch { /* silent */ }
-      finally { setLoading(false); }
+        if (!alive) return;
+        setProfile(p); setGrades(g || []); setSchedule(s || []);
+      } catch { /* hiển thị trạng thái trống */ }
+      finally { if (alive) setLoading(false); }
     })();
     notificationService.list({})
-      .then((items) => setNotifications(Array.isArray(items) ? items.slice(0, 3) : []))
-      .catch(() => setNotificationsError(true));
+      .then((items) => { if (alive) setNotifications(Array.isArray(items) ? items.slice(0, 3) : []); })
+      .catch(() => { if (alive) setNotifications([]); });
+    studentService.getMyConduct()
+      .then((list) => { if (alive) setConduct(Array.isArray(list) && list.length ? list[0] : null); })
+      .catch(() => {});
+    roomService.periods()
+      .then((list) => { if (alive) setPeriods(Object.fromEntries((list || []).map((pd) => [pd.periodNumber, String(pd.startTime).slice(0, 5)]))); })
+      .catch(() => {});
+    // Điểm trung bình các học kỳ đã/đang học (tối đa 4 kỳ gần nhất)
+    studentService.getSemesters().then(async (sems) => {
+      const today = isoToday();
+      const list = (sems || [])
+        .filter((s) => s.isCurrent || (s.startDate && s.startDate <= today))
+        .sort((a, b) => String(a.startDate || '').localeCompare(String(b.startDate || '')) || a.id - b.id)
+        .slice(-4);
+      const results = await Promise.all(list.map((s) => studentService.getGrades(s.id).catch(() => [])));
+      if (alive) setTrend(list.map((s, i) => ({ ...semesterShort(s), value: average(results[i] || []) })));
+    }).catch(() => {});
+    return () => { alive = false; };
   }, []);
-
-  const totalAvg = grades.length > 0
-    ? grades.reduce((s, g) => s + (g.averageScore || 0), 0) / grades.length : 0;
-  const excellentCount = grades.filter(g => g.averageScore >= 8).length;
-
-  const avatarUrl = profile?.avatarUrl
-    ? `/api${profile.avatarUrl}`
-    : user?.avatarUrl ? `/api${user.avatarUrl}` : null;
 
   if (loading) return <DashboardSkeleton />;
 
-  const name = profile?.fullName || user?.fullName;
-  const weekdays = [
-    { key: 'MONDAY', label: 'Thứ 2' },
-    { key: 'TUESDAY', label: 'Thứ 3' },
-    { key: 'WEDNESDAY', label: 'Thứ 4' },
-    { key: 'THURSDAY', label: 'Thứ 5' },
-    { key: 'FRIDAY', label: 'Thứ 6' },
-  ];
-  const average = grades.length ? totalAvg : 0;
-  const actionCards = [
-    { label: 'Thời khóa biểu', detail: 'Xem lịch học tuần', path: '/student/schedule', icon: <ScheduleRounded />, color: '#3478e5', tint: '#eaf1ff' },
-    { label: 'Điểm số', detail: 'Theo dõi kết quả', path: '/student/grades', icon: <GradeRounded />, color: '#8b55d9', tint: '#f2ebff' },
-    { label: 'Hạnh kiểm', detail: 'Theo dõi rèn luyện', path: '/student/conduct', icon: <SchoolRounded />, color: '#21a579', tint: '#e7f6f0' },
-    { label: 'Thông báo', detail: 'Tin mới từ nhà trường', path: '/notifications', icon: <CampaignRounded />, color: '#e78b32', tint: '#fff2e5' },
+  const name = profile?.fullName || user?.fullName || user?.username;
+  const avatarUrl = profile?.avatarUrl ? `/api${profile.avatarUrl}` : user?.avatarUrl ? `/api${user.avatarUrl}` : null;
+  const avg = average(grades);
+  const conductLabel = conduct ? (CONDUCT_LABELS[conduct.rating] || conduct.rating) : null;
+  const known = trend.filter((p) => p.value !== null);
+  const delta = known.length >= 2 ? known[known.length - 1].value - known[known.length - 2].value : null;
+
+  // Thời khóa biểu tuần: Thứ 2 → Thứ 6 (+ Thứ 7 nếu có tiết)
+  const monday = weekStart();
+  const todayKey = JS_DAY_KEYS[new Date().getDay()];
+  const weekRows = WEEK_DAYS
+    .map((d, i) => {
+      const date = new Date(monday);
+      date.setDate(monday.getDate() + i);
+      const lessons = schedule.filter((l) => l.dayOfWeek === d.key);
+      return {
+        ...d, date,
+        morning: mergeLessons(lessons.filter((l) => l.period <= 5)),
+        afternoon: mergeLessons(lessons.filter((l) => l.period > 5)),
+        count: lessons.length,
+      };
+    })
+    .filter((r) => r.key !== 'SATURDAY' || r.count > 0);
+
+  // Tiết học sắp tới: 3 buổi học gần nhất kể từ bây giờ
+  const now = new Date();
+  const nowHm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  const upcoming = [];
+  for (let offset = 0; offset < 8 && upcoming.length < 3; offset += 1) {
+    const date = new Date(now);
+    date.setDate(now.getDate() + offset);
+    const key = JS_DAY_KEYS[date.getDay()];
+    if (!key) continue;
+    mergeLessons(schedule.filter((l) => l.dayOfWeek === key)).forEach((m) => {
+      const start = periods[m.from];
+      if (offset === 0 && (start ? start <= nowHm : true)) return;
+      if (upcoming.length < 3) upcoming.push({ ...m, offset, date, start });
+    });
+  }
+  const whenLabel = (u) => {
+    const day = u.offset === 0 ? 'Hôm nay' : u.offset === 1 ? 'Ngày mai'
+      : `${WEEK_DAYS.find((d) => d.key === JS_DAY_KEYS[u.date.getDay()])?.label} (${ddmm(u.date)})`;
+    return u.start ? `${day}, ${u.start}` : day;
+  };
+
+  const actions = [
+    { verb: 'Xem', title: 'Thời khóa biểu', icon: <CalendarMonthRounded />, color: '#3B6FE0', tint: '#E7EFFF', path: '/student/schedule' },
+    { verb: 'Xem', title: 'Điểm số', icon: <EmojiEventsRounded />, color: '#8B4FD8', tint: '#F1E9FF', path: '/student/grades' },
+    { verb: 'Gửi', title: 'Đơn nghỉ phép', icon: <DescriptionRounded />, color: '#1E9E63', tint: '#E3F6EC', path: '/student/leave' },
+    { verb: 'Xem', title: 'Thông báo', icon: <CampaignRounded />, color: '#F08A24', tint: '#FFF0E1', path: '/notifications' },
   ];
 
   return (
-    <Box sx={{ display: 'grid', gap: 2.25 }}>
-      <Box sx={{
-        minHeight: { xs: 168, md: 174 }, borderRadius: 2.5, overflow: 'hidden', position: 'relative',
-        display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-        px: { xs: 2.5, md: 4 }, py: 3,
-        color: '#fff', background: 'linear-gradient(105deg, #1d4e8d 0%, #397fbe 48%, #15345e 100%)',
-        '&::before': {
-          content: '""', position: 'absolute', inset: 0, pointerEvents: 'none',
-          background: 'radial-gradient(ellipse at 78% 15%, rgba(196,226,255,.32), transparent 30%), radial-gradient(ellipse at 92% 105%, rgba(8,31,66,.62), transparent 42%), linear-gradient(90deg, rgba(13,43,83,.12), transparent 60%)',
-        },
-      }}>
-        <Box sx={{ position: 'relative', zIndex: 1, maxWidth: 700 }}>
-          <Typography sx={{ fontWeight: 700, fontSize: { xs: '1.55rem', md: '2rem' }, lineHeight: 1.2, mb: 0.75 }}>
-            Chào mừng bạn trở lại!
-          </Typography>
-          <Typography sx={{ color: 'rgba(255,255,255,.88)', fontSize: { xs: '0.95rem', md: '1.1rem' } }}>
-            Học tập chăm chỉ – Vững bước tương lai
-          </Typography>
-          <Box sx={{ mt: 1.5, width: 70, height: 3, borderRadius: 9, backgroundColor: 'rgba(255,255,255,.76)' }} />
-        </Box>
-        <Box sx={{
-          position: 'relative', zIndex: 1, display: { xs: 'none', md: 'block' },
-          mr: { md: 1.5 }, maxWidth: 245, textAlign: 'right',
-        }}>
-          <Typography sx={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: '1.1rem', lineHeight: 1.55, color: 'rgba(255,255,255,.92)' }}>
-            “Tri thức hôm nay,<br />thành công ngày mai”
-          </Typography>
-          <Box sx={{ mt: 1, ml: 'auto', width: 82, height: 2, borderRadius: 9, backgroundColor: 'rgba(255,255,255,.78)', transform: 'rotate(-8deg)' }} />
-        </Box>
+    <Box sx={{ display: 'grid', gap: 2.5 }}>
+      <HeroBanner />
+
+      <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', lg: 'repeat(4, minmax(0, 1fr))' } }}>
+        {actions.map((a) => <QuickActionCard key={a.title} {...a} onClick={() => navigate(a.path)} />)}
       </Box>
 
-      <Grid container spacing={1.5}>
-        {actionCards.map((card) => (
-          <Grid size={{ xs: 6, md: 3 }} key={card.label}>
-            <Card onClick={() => navigate(card.path)} sx={{
-              p: { xs: 1.5, md: 2 }, height: '100%', display: 'flex', alignItems: 'center', gap: 1.5,
-              cursor: 'pointer', borderRadius: 2,
-              '&:hover': { borderColor: card.color, transform: 'translateY(-1px)' },
-            }}>
-              <Box sx={{
-                width: { xs: 42, md: 54 }, height: { xs: 42, md: 54 }, flexShrink: 0,
-                borderRadius: '50%', display: 'grid', placeItems: 'center', color: card.color, backgroundColor: card.tint,
-                '& .MuiSvgIcon-root': { fontSize: { xs: 22, md: 27 } },
-              }}>{card.icon}</Box>
-              <Box sx={{ minWidth: 0, flex: 1 }}>
-                <Typography sx={{ fontWeight: 700, color: t.ink, fontSize: { xs: '0.82rem', md: '0.92rem' }, lineHeight: 1.35 }}>
-                  {card.label}
-                </Typography>
-                <Typography sx={{ color: t.muted, fontSize: '0.72rem', display: { xs: 'none', sm: 'block' } }}>
-                  {card.detail}
-                </Typography>
-              </Box>
-              <ChevronRightRounded sx={{ color: t.faint, display: { xs: 'none', md: 'block' } }} />
-            </Card>
-          </Grid>
-        ))}
-      </Grid>
-
-      <Grid container spacing={1.75} alignItems="stretch">
-        <Grid size={{ xs: 12, lg: 5 }}>
-          <Section title="Thời khóa biểu tuần" noPadding actions={
-            <Button size="small" endIcon={<ArrowForwardRounded />} onClick={() => navigate('/student/schedule')}>Xem chi tiết</Button>
-          }>
-            <Table size="small" sx={{
-              tableLayout: 'fixed',
-              '& th, & td': { borderRight: `1px solid ${t.border}`, borderBottomColor: t.border },
-              '& th:last-of-type, & td:last-of-type': { borderRight: 0 },
-              '& th': { py: 1.4, color: t.muted, fontWeight: 700, backgroundColor: t.subtle },
-              '& tbody tr:last-of-type td': { borderBottom: 0 },
-            }}>
-              <TableHead>
-                <TableRow>
-                  <TableCell sx={{ width: 98 }}>Thứ</TableCell>
-                  <TableCell>Buổi sáng</TableCell>
-                  <TableCell>Buổi chiều</TableCell>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {weekdays.map((day) => {
-                  const lessons = schedule.filter((lesson) => lesson.dayOfWeek === day.key)
-                    .sort((a, b) => a.period - b.period);
-                  return (
-                    <TableRow key={day.key}>
-                      <TableCell sx={{ color: t.primary, fontWeight: 700, whiteSpace: 'nowrap', py: 1.25 }}>{day.label}</TableCell>
-                      {[lessons.filter((lesson) => lesson.period <= 5), lessons.filter((lesson) => lesson.period > 5)].map((session, sessionIndex) => (
-                        <TableCell key={sessionIndex} sx={{ py: 1.25, px: 1.5, verticalAlign: 'top' }}>
-                        {session.length ? session.map((lesson, index) => (
-                          <Typography key={`${lesson.period}-${index}`} variant="body2" sx={{ lineHeight: 1.55 }}>
-                            <Box component="span" sx={{ color: t.ink, fontWeight: 500 }}>
-                              {lesson.scheduleType === 'CEREMONY' ? 'Chào cờ' : lesson.scheduleType === 'HOMEROOM' ? 'Sinh hoạt lớp' : lesson.subject}
-                            </Box>
-                            <Box component="span" sx={{ color: t.muted, display: 'block', fontSize: '0.72rem' }}>Tiết {lesson.period}</Box>
-                          </Typography>
-                        )) : <Typography variant="body2" sx={{ color: t.faint }}>—</Typography>}
-                      </TableCell>
-                      ))}
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
-          </Section>
-        </Grid>
-
-        <Grid size={{ xs: 12, lg: 4 }}>
-          <Section title="Thông báo mới nhất" noPadding actions={
-            <Button size="small" endIcon={<ArrowForwardRounded />} onClick={() => navigate('/notifications')}>Xem tất cả</Button>
-          }>
-            {notificationsError ? (
-              <EmptyState title="Không tải được thông báo" hint="Vui lòng thử lại sau." sx={{ py: 3 }} />
-            ) : notifications.length ? notifications.map((item, index) => (
-              <Box key={item.notificationId} onClick={() => navigate(item.announcementId
-                ? `/notifications/${item.notificationId}`
-                : item.link || '/notifications')} sx={{
-                display: 'flex', gap: 1.25, px: 2, py: 1.5, cursor: 'pointer',
-                borderBottom: index < notifications.length - 1 ? `1px solid ${t.border}` : 'none',
-                '&:hover': { backgroundColor: t.subtle },
+      <Box sx={{
+        display: 'grid', gap: 2, alignItems: 'start',
+        gridTemplateColumns: { xs: '1fr', md: 'repeat(2, minmax(0, 1fr))', lg: 'minmax(0, 1.12fr) minmax(0, 1fr) minmax(0, .72fr)' },
+      }}>
+        {/* ── Thời khóa biểu tuần ── */}
+        <WidgetCard icon={<CalendarMonthRounded />} title="Thời khóa biểu tuần" actionLabel="Xem chi tiết"
+          onAction={() => navigate('/student/schedule')} sx={{ height: '100%' }}>
+          {schedule.length === 0 ? (
+            <EmptyState title="Chưa có thời khóa biểu" hint="Lớp của bạn chưa được xếp lịch học kỳ này." sx={{ py: 4 }} />
+          ) : (
+            <Box sx={{ border: `1px solid ${t.border}`, borderRadius: 2, overflow: 'hidden' }}>
+              <Table size="small" sx={{
+                tableLayout: 'fixed',
+                '& th, & td': { borderRight: `1px solid ${t.border}` },
+                '& th:last-of-type, & td:last-of-type': { borderRight: 0 },
+                '& th': { py: 1.5, fontSize: '0.92rem', color: t.ink },
+                '& td': { py: 1.25, px: { xs: 1, sm: 2 }, verticalAlign: 'middle', fontSize: '0.9rem' },
+                '& td .MuiTypography-root': { fontSize: { xs: '0.8rem', sm: '0.875rem' } },
               }}>
-                <Box sx={{ width: 9, height: 9, mt: 0.7, borderRadius: '50%', flexShrink: 0, backgroundColor: index === 1 ? '#ef9d4b' : '#4385ed' }} />
-                <Box sx={{ minWidth: 0, flex: 1 }}>
-                  <Typography variant="body2" sx={{ color: t.ink, fontWeight: item.isRead ? 500 : 700, lineHeight: 1.45 }}>
-                    {item.title}
-                  </Typography>
-                  <Typography variant="caption" sx={{
-                    color: t.muted, display: '-webkit-box', overflow: 'hidden',
-                    WebkitLineClamp: 1, WebkitBoxOrient: 'vertical', mt: 0.4,
-                  }}>
-                    {item.message || item.senderName || 'Thông báo từ nhà trường'}
-                  </Typography>
-                </Box>
-                <Typography variant="caption" sx={{ color: t.faint, whiteSpace: 'nowrap' }}>
-                  {formatRelativeTime(item.createdAt)}
-                </Typography>
-              </Box>
-            )) : <EmptyState title="Chưa có thông báo mới" sx={{ py: 3 }} />}
-          </Section>
-
-          <Section title="Tổng quan học tập" sx={{ mt: 1.75 }} actions={
-            <Button size="small" endIcon={<ArrowForwardRounded />} onClick={() => navigate('/student/grades')}>Chi tiết</Button>
-          }>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}>
-              <Box sx={{ position: 'relative', display: 'inline-flex', flexShrink: 0 }}>
-                <CircularProgress variant="determinate" value={100} size={104} thickness={4} sx={{ color: t.subtle }} />
-                <CircularProgress variant="determinate" value={average * 10} size={104} thickness={4} sx={{
-                  color: average >= 8 ? '#29ae7a' : '#4385ed', position: 'absolute', left: 0,
-                  [`& .MuiCircularProgress-circle`]: { strokeLinecap: 'round' },
-                }} />
-                <Box sx={{ position: 'absolute', inset: 0, display: 'grid', placeContent: 'center', textAlign: 'center' }}>
-                  <Typography sx={{ fontSize: '1.45rem', fontWeight: 700, color: t.ink, lineHeight: 1.1 }}>
-                    {grades.length ? average.toFixed(1) : '—'}
-                  </Typography>
-                  <Typography variant="caption" sx={{ color: t.muted }}>ĐTB</Typography>
-                </Box>
-              </Box>
-              <Box>
-                <Typography variant="body2" sx={{ color: t.ink, fontWeight: 600 }}>
-                  {grades.length ? `Xếp loại ${getGradeLabel(average)}` : 'Chưa có kết quả'}
-                </Typography>
-                <Typography variant="caption" sx={{ display: 'block', color: t.muted, mt: 0.5 }}>{grades.length} môn học</Typography>
-                <Typography variant="caption" sx={{ display: 'block', color: t.muted }}>{excellentCount} môn đạt từ 8,0</Typography>
-              </Box>
+                <TableHead>
+                  <TableRow>
+                    <TableCell sx={{ width: '28%' }}>Thứ</TableCell>
+                    <TableCell>Buổi sáng</TableCell>
+                    <TableCell>Buổi chiều</TableCell>
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {weekRows.map((r) => {
+                    const isToday = r.key === todayKey;
+                    return (
+                      <TableRow key={r.key} sx={isToday ? { backgroundColor: t.primarySoft } : undefined}>
+                        <TableCell sx={{ color: t.primary, fontWeight: 700, whiteSpace: 'nowrap' }}>
+                          {r.label} ({ddmm(r.date)})
+                        </TableCell>
+                        {[r.morning, r.afternoon].map((session, i) => (
+                          <TableCell key={i}>
+                            {session.length ? session.map((m) => (
+                              <Typography key={`${m.name}-${m.from}`} variant="body2" sx={{ color: t.ink, lineHeight: 1.6 }}>
+                                {m.name} ({periodLabel(m)})
+                              </Typography>
+                            )) : <Typography variant="body2" sx={{ color: t.faint }}>—</Typography>}
+                          </TableCell>
+                        ))}
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
             </Box>
-            {grades.length > 0 && (
-              <Box sx={{ display: 'grid', gridTemplateColumns: `repeat(${Math.min(grades.length, 5)}, minmax(0, 1fr))`, gap: 0.75, mt: 2, alignItems: 'end', height: 48 }}>
-                {grades.slice(0, 5).map((grade, index) => (
-                  <Box key={`${grade.subjectName}-${index}`} title={`${grade.subjectName}: ${grade.averageScore ?? '—'}`} sx={{
-                    height: `${Math.max(14, (Number(grade.averageScore) || 0) * 4.5)}px`,
-                    borderRadius: '4px 4px 0 0', backgroundColor: index % 2 ? '#7da8f4' : '#4e83df',
-                  }} />
+          )}
+        </WidgetCard>
+
+        {/* ── Thông báo + Tổng quan học tập ── */}
+        <Box sx={{ display: 'grid', gap: 2 }}>
+          <WidgetCard icon={<CampaignRounded />} title="Thông báo mới nhất" actionLabel="Xem tất cả"
+            onAction={() => navigate('/notifications')} noPadding>
+            {notifications === null ? (
+              <Box sx={{ px: 2.5, pb: 2 }}><Skeleton height={140} /></Box>
+            ) : notifications.length === 0 ? (
+              <EmptyState title="Chưa có thông báo mới" sx={{ py: 3 }} />
+            ) : notifications.map((n, i) => (
+              <Box key={n.notificationId} role="button" tabIndex={0}
+                onClick={() => navigate(n.announcementId ? `/notifications/${n.notificationId}` : (n.link || '/notifications'))}
+                sx={{
+                  display: 'flex', gap: 1.5, mx: 2.5, py: 1.5, cursor: 'pointer',
+                  borderTop: i ? `1px solid ${t.border}` : 'none',
+                  '&:hover .notif-title': { color: t.primary },
+                }}>
+                <Box sx={{ width: 10, height: 10, mt: 0.75, borderRadius: '50%', flexShrink: 0, backgroundColor: DOT_COLORS[n.priority] || DOT_COLORS.NORMAL }} />
+                <Box sx={{ minWidth: 0, flex: 1 }}>
+                  <Box sx={{ display: 'flex', gap: 1, alignItems: 'baseline' }}>
+                    <Typography className="notif-title" sx={{ flex: 1, minWidth: 0, color: t.ink, fontWeight: n.isRead ? 500 : 700, fontSize: '0.92rem' }} noWrap>
+                      {n.title}
+                    </Typography>
+                    <Typography variant="caption" sx={{ color: t.muted, whiteSpace: 'nowrap' }}>{formatRelativeTime(n.createdAt)}</Typography>
+                  </Box>
+                  <Typography variant="body2" noWrap sx={{ color: t.muted, mt: 0.25 }}>
+                    {n.message || n.senderName || 'Thông báo từ nhà trường'}
+                  </Typography>
+                </Box>
+              </Box>
+            ))}
+            <Box sx={{ height: 8 }} />
+          </WidgetCard>
+
+          <WidgetCard icon={<BarChartRounded />} title="Tổng quan học tập" actionLabel="Xem chi tiết" onAction={() => navigate('/student/grades')}>
+            <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'auto auto minmax(140px, 1fr)' }, gap: 1.75, alignItems: 'center', justifyItems: { xs: 'center', sm: 'start' } }}>
+              <ScoreRing value={avg} />
+              <Box sx={{ display: 'grid', gap: 1.25, '& .MuiTypography-root': { whiteSpace: 'nowrap' } }}>
+                <Typography variant="body2" sx={{ color: t.ink }}>
+                  Xếp loại: <b>{avg === null ? '—' : getGradeLabel(avg)}</b>
+                  {delta !== null && Math.abs(delta) >= 0.01 && (
+                    <Box component="span" sx={{ ml: 1, color: delta > 0 ? t.success : t.error, fontWeight: 600 }}>
+                      {delta > 0 ? '▲' : '▼'} {Math.abs(delta).toFixed(1)}
+                    </Box>
+                  )}
+                </Typography>
+                <Typography variant="body2" sx={{ color: t.ink }}>Hạnh kiểm: <b>{conductLabel || '—'}</b></Typography>
+                <Typography variant="body2" sx={{ color: t.ink }}>Số môn: <b>{grades.length}</b></Typography>
+              </Box>
+              <Box sx={{ width: '100%', maxWidth: 260, justifySelf: 'stretch' }}><TrendChart points={trend} /></Box>
+            </Box>
+          </WidgetCard>
+        </Box>
+
+        {/* ── Hồ sơ + Tiết học sắp tới ── */}
+        <Box sx={{ display: 'grid', gap: 2, gridColumn: { md: '1 / -1', lg: 'auto' }, gridTemplateColumns: { md: 'repeat(2, minmax(0, 1fr))', lg: '1fr' } }}>
+          <Card sx={{ borderRadius: 3, overflow: 'hidden' }}>
+            <Box sx={{
+              height: 132, position: 'relative',
+              background: `linear-gradient(180deg, rgba(255,255,255,0) 55%, ${t.paper} 100%), url(${SCHOOL_PHOTO}) center 35% / cover`,
+            }}>
+              <Avatar src={avatarUrl || undefined} alt={name} sx={{
+                position: 'absolute', left: '50%', bottom: -44, transform: 'translateX(-50%)',
+                width: 112, height: 112, border: `4px solid ${t.paper}`, boxShadow: '0 6px 18px rgba(20,40,80,.18)',
+                bgcolor: t.primarySoft, color: t.primary, fontSize: '2.4rem',
+              }}>{initialOf(name)}</Avatar>
+            </Box>
+            <Box sx={{ pt: 6.5, pb: 2.25, px: 2, textAlign: 'center' }}>
+              <Typography sx={{ color: t.ink, fontWeight: 700, fontSize: '1.15rem' }}>{name}</Typography>
+              <Typography variant="body2" sx={{ color: t.muted, mt: 0.25 }}>
+                {profile?.classroomName ? `Lớp ${profile.classroomName}` : 'Chưa xếp lớp'}
+              </Typography>
+              <Typography variant="body2" sx={{ color: t.ink, fontStyle: 'italic', mt: 0.75 }}>“Học tốt - Rèn luyện tốt”</Typography>
+              <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', mt: 2 }}>
+                {[
+                  { icon: <MenuBookRounded sx={{ color: '#3B76E1' }} />, value: grades.length, label: 'Môn học' },
+                  { icon: <StarRounded sx={{ color: '#F5B82E' }} />, value: avg === null ? '—' : avg.toFixed(1), label: 'TBHK' },
+                  { icon: <EmojiEventsRounded sx={{ color: '#F5A524' }} />, value: conductLabel || '—', label: 'Hạnh kiểm' },
+                ].map((s, i) => (
+                  <Box key={s.label} sx={{ borderLeft: i ? `1px solid ${t.border}` : 'none', px: 0.5 }}>
+                    {s.icon}
+                    <Typography sx={{ color: t.ink, fontWeight: 700, fontSize: '1.1rem', lineHeight: 1.3 }}>{s.value}</Typography>
+                    <Typography variant="caption" sx={{ color: t.muted }}>{s.label}</Typography>
+                  </Box>
                 ))}
               </Box>
-            )}
-          </Section>
-        </Grid>
-
-        <Grid size={{ xs: 12, lg: 3 }}>
-          <Card sx={{ mb: 1.75, overflow: 'hidden', borderRadius: 2 }}>
-            <Box sx={{
-              height: 100, display: 'grid', placeItems: 'center',
-              background: 'linear-gradient(135deg, #73a6e7 0%, #d7e8ff 55%, #8bb9ec 100%)',
-            }}>
-              <Avatar src={avatarUrl} sx={{
-                width: 82, height: 82, border: '3px solid #fff', bgcolor: t.primarySoft, color: t.primary,
-                fontSize: '1.8rem', transform: 'translateY(30px)',
-              }}>{(name || '?')[0]}</Avatar>
-            </Box>
-            <Box sx={{ pt: 4.5, pb: 2, px: 2, textAlign: 'center' }}>
-              <Typography sx={{ color: t.ink, fontWeight: 700, fontSize: '1.02rem' }}>{name}</Typography>
-              <Typography variant="body2" sx={{ color: t.muted, mt: 0.25 }}>
-                {profile?.classroomName ? `Lớp ${profile.classroomName}` : 'Học sinh'}
-              </Typography>
-              <Typography variant="body2" sx={{ color: t.primary, fontStyle: 'italic', mt: 1 }}>“Học tốt – Rèn luyện tốt”</Typography>
-              <Box sx={{ display: 'flex', justifyContent: 'space-around', mt: 2, pt: 1.5, borderTop: `1px solid ${t.border}` }}>
-                <Box sx={{ textAlign: 'center' }}>
-                  <MenuBookRounded sx={{ color: t.primary, fontSize: 19 }} />
-                  <Typography sx={{ color: t.primary, fontWeight: 700, fontSize: '1.15rem' }}>{grades.length}</Typography>
-                  <Typography variant="caption" sx={{ color: t.muted }}>Môn học</Typography>
-                </Box>
-                <Box sx={{ textAlign: 'center' }}>
-                  <StarRounded sx={{ color: '#e5ad41', fontSize: 19 }} />
-                  <Typography sx={{ color: t.primary, fontWeight: 700, fontSize: '1.15rem' }}>{grades.length ? average.toFixed(1) : '—'}</Typography>
-                  <Typography variant="caption" sx={{ color: t.muted }}>Điểm TB</Typography>
-                </Box>
-                <Box sx={{ textAlign: 'center' }}>
-                  <EmojiEventsRounded sx={{ color: '#e5ad41', fontSize: 19 }} />
-                  <Typography sx={{ color: t.primary, fontWeight: 700, fontSize: '1.15rem' }}>{excellentCount}</Typography>
-                  <Typography variant="caption" sx={{ color: t.muted }}>Môn Giỏi</Typography>
-                </Box>
-              </Box>
-              <Button size="small" sx={{ mt: 1.25 }} onClick={() => navigate('/student/profile')}>Hồ sơ cá nhân</Button>
             </Box>
           </Card>
-          <QuickLinks navigate={navigate} items={[
-            { icon: <PersonRounded />, label: 'Hồ sơ cá nhân', path: '/student/profile' },
-            { icon: <GradeRounded />, label: 'Bảng điểm', path: '/student/grades' },
-            { icon: <ScheduleRounded />, label: 'Thời khóa biểu', path: '/student/schedule' },
-          ]} />
-        </Grid>
-      </Grid>
+
+          <WidgetCard icon={<AssignmentRounded />} title="Tiết học sắp tới" actionLabel="Xem tất cả" onAction={() => navigate('/student/schedule')}>
+            {upcoming.length === 0 ? (
+              <Typography variant="body2" sx={{ color: t.faint }}>Không có tiết học trong tuần tới.</Typography>
+            ) : upcoming.map((u, i) => (
+              <Box key={`${u.offset}-${u.from}`} sx={{ display: 'flex', alignItems: 'center', gap: 1.25, py: 0.9 }}>
+                <Box sx={{ width: 10, height: 10, borderRadius: '50%', flexShrink: 0, backgroundColor: ['#E5484D', '#F5A524', '#3B76E1'][i] }} />
+                <Typography variant="body2" noWrap sx={{ flex: 1, minWidth: 0, color: t.ink }}>
+                  {u.name} <Box component="span" sx={{ color: t.muted }}>· {periodLabel(u)}</Box>
+                </Typography>
+                <Typography variant="body2" sx={{ color: '#D93D42', whiteSpace: 'nowrap', fontSize: '0.84rem' }}>{whenLabel(u)}</Typography>
+              </Box>
+            ))}
+          </WidgetCard>
+        </Box>
+      </Box>
     </Box>
   );
 }
@@ -484,8 +598,8 @@ function TeacherDashboard({ user, navigate }) {
   const homeroomClass = classrooms.find(c => c.isHomeroom);
 
   const avatarUrl = profile?.avatarUrl
-    ? `http://localhost:8080${profile.avatarUrl}`
-    : user?.avatarUrl ? `http://localhost:8080${user.avatarUrl}` : null;
+    ? `/api${profile.avatarUrl}`
+    : user?.avatarUrl ? `/api${user.avatarUrl}` : null;
 
   if (loading) return <DashboardSkeleton />;
 
@@ -495,14 +609,16 @@ function TeacherDashboard({ user, navigate }) {
 
   return (
     <Box>
-      <PageHeader
-        overline={`${formatToday()} · Giáo viên`}
-        title={`Chào ${honorific} ${name || ''}`.trim()}
-        subtitle={[
-          subjectName ? `Bộ môn ${subjectName}` : null,
-          homeroomClass ? `Chủ nhiệm lớp ${homeroomClass.classroomName}` : null,
-        ].filter(Boolean).join(' · ') || undefined}
-      />
+      <Box sx={{ mb: 2.5 }}>
+        <HeroBanner
+          title={`Chào ${honorific} ${name || ''}!`.replace(' !', '!')}
+          subtitle={[
+            formatToday(),
+            subjectName ? `Bộ môn ${subjectName}` : null,
+            homeroomClass ? `Chủ nhiệm lớp ${homeroomClass.classroomName}` : null,
+          ].filter(Boolean).join(' · ')}
+        />
+      </Box>
 
       {/* Số liệu tổng */}
       <Grid container spacing={2} sx={{ mb: 2.5 }}>
@@ -648,11 +764,9 @@ function AdminDashboard({ user, navigate }) {
 
   return (
     <Box>
-      <PageHeader
-        overline={`${formatToday()} · Quản trị`}
-        title="Tổng quan nhà trường"
-        subtitle={`Quản trị viên: ${user?.fullName || user?.username || '—'}`}
-      />
+      <Box sx={{ mb: 2.5 }}>
+        <HeroBanner title="Tổng quan nhà trường" subtitle={`${formatToday()} · Quản trị viên ${user?.fullName || user?.username || ''}`.trim()} />
+      </Box>
 
       {/* Số liệu tổng */}
       <Grid container spacing={2} sx={{ mb: 3 }}>
